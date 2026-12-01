@@ -1,0 +1,10 @@
+# .github/metadata.yaml
+# Triaged 2026-04-29 — anomaly-fix pass after wave-4 PR-branch triage didn't apply.
+description: "Macro-generated protocol witnesses with task-local live, preview, and test overrides for Swift."
+topics:
+  - compositions
+  - witnesses
+homepage: "https://rule.codes"
+readme:
+  family: E
+layer: compositions
