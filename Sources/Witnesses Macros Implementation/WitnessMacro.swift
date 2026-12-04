@@ -293,6 +293,21 @@ private let untypedErrorExistentialSpellings: Set<String> = [
 private let normalizedUntypedErrorExistentialSpellings: Set<String> =
     Set(untypedErrorExistentialSpellings.map(removingWhitespace))
 
+/// The thrown type the generated code writes: `nil` for an untyped existential spelling, which
+/// is written as a bare `throws`, and for `Never`, which is written as no `throws` at all. Both
+/// keep the closure's type, and neither makes the expansion warn.
+private func typedThrowsType(_ type: TypeSyntax) -> TypeSyntax? {
+    let typeName = normalizedTypeSpelling(type)
+    guard !normalizedUntypedErrorExistentialSpellings.contains(typeName), !isNeverSpelling(type) else {
+        return nil
+    }
+    return type
+}
+
+private func isNeverSpelling(_ type: TypeSyntax) -> Bool {
+    ["Never", "Swift.Never"].contains(normalizedTypeSpelling(type))
+}
+
 private func normalizedTypeSpelling(_ type: TypeSyntax) -> String {
     removingWhitespace(type.trimmedDescription)
 }
@@ -668,7 +683,9 @@ private func extractClosureProperties(from structDecl: StructDeclSyntax) -> [Clo
         let parameters = extractParameters(from: functionType)
         let hasLabels = parameters.contains { $0.label != nil }
 
-        let throwsType: TypeSyntax? = functionType.effectSpecifiers?.throwsClause?.type
+        let writtenThrowsType = functionType.effectSpecifiers?.throwsClause?.type
+        let throwsNever = writtenThrowsType.map(isNeverSpelling) ?? false
+        let throwsType = writtenThrowsType.flatMap(typedThrowsType)
 
         properties.append(
             ClosureProperty(
@@ -677,7 +694,7 @@ private func extractClosureProperties(from structDecl: StructDeclSyntax) -> [Clo
                 parameters: parameters,
                 hasLabels: hasLabels,
                 isAsync: functionType.effectSpecifiers?.asyncSpecifier != nil,
-                isThrowing: functionType.effectSpecifiers?.throwsClause != nil,
+                isThrowing: functionType.effectSpecifiers?.throwsClause != nil && !throwsNever,
                 throwsType: throwsType,
                 returnType: functionType.returnClause.type,
                 originalType: typeAnnotation.type,

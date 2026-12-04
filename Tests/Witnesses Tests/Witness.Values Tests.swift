@@ -36,13 +36,11 @@ extension `Witness.Values Tests`.Test.Unit {
     @Test
     func `Test mode returns testValue by default`() async throws {
 
-        Witness.Context.withTest {
-            let api = Witness.Context[TestAPI.self]
-            Task {
-                let result = try await api.fetch(id: 1)
-                #expect(result == "Test result for 1")
-            }
+        let api = Witness.Context.withTest {
+            Witness.Context[TestAPI.self]
         }
+        let result = try await api.fetch(id: 1)
+        #expect(result == "Test result for 1")
     }
 
     @Test
