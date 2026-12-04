@@ -177,7 +177,7 @@ extension `Source.Location Tests`.Test.Performance {
         }
 
         for _ in 0..<1000 {
-            for i in 0..<100 {
+            (0..<100).forEach { i in
                 _ = Source.Location(
                     fileID: "Test.swift",
                     line: i,

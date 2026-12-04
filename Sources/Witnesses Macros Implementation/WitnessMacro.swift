@@ -28,9 +28,7 @@ private func parseDeriveOptions(from node: AttributeSyntax) -> DeriveOptions {
         if let option = deriveOption(from: memberAccess.declName.baseName.text) {
             options.insert(option)
         }
-    }
-
-    else if let arrayExpr = firstArg.expression.as(ArrayExprSyntax.self) {
+    } else if let arrayExpr = firstArg.expression.as(ArrayExprSyntax.self) {
         for element in arrayExpr.elements {
             if let memberAccess = element.expression.as(MemberAccessExprSyntax.self) {
                 if let option = deriveOption(from: memberAccess.declName.baseName.text) {

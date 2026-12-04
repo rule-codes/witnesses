@@ -95,6 +95,7 @@ extension `Witness.Context Tests`.Test.Unit {
         switch result {
         case .success(let stack):
             #expect(stack.keys.count == 1)
+
         case .failure(let error):
             Issue.record("Expected a pushed resolution stack, got \(error)")
         }
