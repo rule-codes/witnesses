@@ -33,28 +33,6 @@ extension Witness {
 
 extension Witness.Values {
 
-    @safe
-    @usableFromInline
-    final class _Storage: @unchecked Sendable {
-        @usableFromInline
-        var dict: [ObjectIdentifier: UnsafeRawPointer]
-
-        @usableFromInline
-        init() {
-            unsafe (self.dict = [:])
-        }
-
-        deinit {
-            var iter = unsafe dict.values.makeIterator()
-            while let ptr = unsafe iter.next() {
-                unsafe Unmanaged<AnyObject>.fromOpaque(ptr).release()
-            }
-        }
-    }
-}
-
-extension Witness.Values {
-
     @inlinable
     package mutating func _ensureUnique() {
         if !isKnownUniquelyReferenced(&_storage) {
@@ -141,7 +119,7 @@ extension Witness.Values {
             )
         }
 
-        if let result = _preparedRef?.withValue(K.self, body) {
+        if let result = _preparedRef?.peek(K.self, body) {
             return result
         }
 
@@ -254,24 +232,5 @@ extension Witness.Values {
 
         result._storage.copyFrom(other._storage)
         return result
-    }
-}
-
-extension Witness.Values._Storage {
-    @usableFromInline
-    func set(_ ptr: UnsafeRawPointer, for key: ObjectIdentifier) {
-        unsafe (dict[key] = ptr)
-    }
-
-    @usableFromInline
-    func copyFrom(_ other: Witness.Values._Storage) {
-        var iter = unsafe other.dict.makeIterator()
-        while let (key, ptr) = unsafe iter.next() {
-            if let oldPtr = unsafe dict[key] {
-                unsafe Unmanaged<AnyObject>.fromOpaque(oldPtr).release()
-            }
-            _ = unsafe Unmanaged<AnyObject>.fromOpaque(ptr).retain()
-            unsafe set(ptr, for: key)
-        }
     }
 }

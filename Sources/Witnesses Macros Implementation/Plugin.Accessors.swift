@@ -3,9 +3,12 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
-public struct WitnessAccessorsMacro {}
+extension Plugin {
 
-extension WitnessAccessorsMacro: PeerMacro {
+    public struct Accessors {}
+}
+
+extension Plugin.Accessors: PeerMacro {
     public static func expansion(
         of node: AttributeSyntax,
         providingPeersOf declaration: some DeclSyntaxProtocol,
@@ -13,9 +16,9 @@ extension WitnessAccessorsMacro: PeerMacro {
     ) throws(Never) -> [DeclSyntax] {
         guard let structDecl = declaration.as(StructDeclSyntax.self) else {
             context.diagnose(
-                Diagnostic(
+                SwiftDiagnostics.Diagnostic(
                     node: node,
-                    message: WitnessAccessorsDiagnostic.requiresStruct
+                    message: Plugin.Accessors.Diagnostic.requiresStruct
                 )
             )
             return []
@@ -25,9 +28,9 @@ extension WitnessAccessorsMacro: PeerMacro {
 
         guard !closureProperties.isEmpty else {
             context.diagnose(
-                Diagnostic(
+                SwiftDiagnostics.Diagnostic(
                     node: node,
-                    message: WitnessAccessorsDiagnostic.noClosureProperties
+                    message: Plugin.Accessors.Diagnostic.noClosureProperties
                 )
             )
             return []
@@ -189,27 +192,4 @@ private func generateStaticAccessor(
                 \(tryKeyword)\(awaitKeyword)Witness.Context.current[Self.self].\(property.name)(\(callArguments))
             }
         """
-}
-
-enum WitnessAccessorsDiagnostic: String, DiagnosticMessage {
-    case requiresStruct
-    case noClosureProperties
-}
-
-extension WitnessAccessorsDiagnostic {
-    var message: String {
-        switch self {
-        case .requiresStruct:
-            return "@Witness.Accessors can only be applied to structs"
-
-        case .noClosureProperties:
-            return "@Witness.Accessors requires at least one closure property"
-        }
-    }
-
-    var diagnosticID: MessageID {
-        MessageID(domain: "WitnessAccessorsMacro", id: rawValue)
-    }
-
-    var severity: DiagnosticSeverity { .error }
 }

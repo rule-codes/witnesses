@@ -1,5 +1,6 @@
 import Witness
 
+@available(*, deprecated, message: "rewrite: Witness.Context.with($0, operation: $1)")
 @inlinable
 public func withWitnesses<T, E: Swift.Error>(
     _ modify: (inout Witness.Values) -> Void,
@@ -8,6 +9,7 @@ public func withWitnesses<T, E: Swift.Error>(
     try Witness.Context.with(modify, operation: operation)
 }
 
+@available(*, deprecated, message: "rewrite: Witness.Context.with($0, operation: $1)")
 @inlinable
 nonisolated(nonsending)
     public func withWitnesses<T, E: Swift.Error>(

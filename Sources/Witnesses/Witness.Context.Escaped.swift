@@ -12,22 +12,38 @@ extension Witness.Context {
         @usableFromInline
         internal init() {
             self.values = Witness.Context.current
-            self.mode = Witness.Context.currentMode
+            self.mode = Witness.Context.mode
         }
     }
 
     @inlinable
-    public static func withEscaped<R, E: Swift.Error>(
+    public static func escape<R, E: Swift.Error>(
         _ operation: (Escaped) throws(E) -> R
     ) throws(E) -> R {
         try operation(Escaped())
     }
 
     @inlinable
-    public static func withEscaped<R, E: Swift.Error>(
+    public static func escape<R, E: Swift.Error>(
         _ operation: (Escaped) async throws(E) -> R
     ) async throws(E) -> R {
         try await operation(Escaped())
+    }
+
+    @available(*, deprecated, renamed: "escape(_:)")
+    @inlinable
+    public static func withEscaped<R, E: Swift.Error>(
+        _ operation: (Escaped) throws(E) -> R
+    ) throws(E) -> R {
+        try escape(operation)
+    }
+
+    @available(*, deprecated, renamed: "escape(_:)")
+    @inlinable
+    public static func withEscaped<R, E: Swift.Error>(
+        _ operation: (Escaped) async throws(E) -> R
+    ) async throws(E) -> R {
+        try await escape(operation)
     }
 }
 

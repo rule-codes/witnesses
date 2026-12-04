@@ -3,9 +3,12 @@ import SwiftSyntax
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
-public struct WitnessScopeMacro {}
+extension Plugin {
 
-extension WitnessScopeMacro: MemberMacro {
+    public struct Scope {}
+}
+
+extension Plugin.Scope: MemberMacro {
     public static func expansion(
         of node: AttributeSyntax,
         providingMembersOf declaration: some DeclGroupSyntax,
@@ -15,13 +18,13 @@ extension WitnessScopeMacro: MemberMacro {
 
         return [
             """
-            private let _capturedContext = Witness.CapturedContext()
+            private let _capturedContext = Witness.Context.Captured()
             """
         ]
     }
 }
 
-extension WitnessScopeMacro: MemberAttributeMacro {
+extension Plugin.Scope: MemberAttributeMacro {
     public static func expansion(
         of node: AttributeSyntax,
         attachedTo declaration: some DeclGroupSyntax,

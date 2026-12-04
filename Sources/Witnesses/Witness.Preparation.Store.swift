@@ -4,21 +4,20 @@ import Synchronization
 extension Witness.Preparation {
 
     @safe
-    public final class Store: @unsafe @unchecked Sendable {
+    public final class Store: Sendable {
 
-        private var storage: [ObjectIdentifier: UnsafeRawPointer]
-
-        private let lock: Mutex<Void>
+        private let storage: Mutex<[ObjectIdentifier: UnsafeRawPointer]>
 
         public init() {
-            unsafe (self.storage = [:])
-            self.lock = Mutex(())
+            unsafe (self.storage = Mutex([:]))
         }
 
         deinit {
-            var iter = unsafe storage.values.makeIterator()
-            while let ptr = unsafe iter.next() {
-                unsafe Unmanaged<AnyObject>.fromOpaque(ptr).release()
+            unsafe storage.withLock { storage in
+                var iter = unsafe storage.values.makeIterator()
+                while let ptr = unsafe iter.next() {
+                    unsafe Unmanaged<AnyObject>.fromOpaque(ptr).release()
+                }
             }
         }
     }
@@ -28,7 +27,7 @@ extension Witness.Preparation.Store {
 
     public func get<K: Witness.Key.Test>(_ key: K.Type) -> K.Value?
     where K.Value: Copyable & Escapable {
-        lock.withLock { _ in
+        unsafe storage.withLock { storage in
             let id = ObjectIdentifier(K.self)
             guard let ptr = unsafe storage[id] else {
                 return nil
@@ -39,11 +38,11 @@ extension Witness.Preparation.Store {
         }
     }
 
-    public func withValue<K: Witness.Key.Test, R>(
+    public func peek<K: Witness.Key.Test, R>(
         _ key: K.Type,
         _ body: (borrowing K.Value) -> R
     ) -> R? where K.Value: ~Copyable & Escapable {
-        lock.withLock { _ in
+        unsafe storage.withLock { storage in
             let id = ObjectIdentifier(K.self)
             guard let ptr = unsafe storage[id] else { return nil }
             return body(
@@ -54,27 +53,35 @@ extension Witness.Preparation.Store {
         }
     }
 
+    @available(*, deprecated, renamed: "peek(_:_:)")
+    public func withValue<K: Witness.Key.Test, R>(
+        _ key: K.Type,
+        _ body: (borrowing K.Value) -> R
+    ) -> R? where K.Value: ~Copyable & Escapable {
+        peek(key, body)
+    }
+
     public func set<K: Witness.Key.Test>(_ key: K.Type, value: consuming K.Value)
     where K.Value: ~Copyable & Escapable {
 
-        let ptr = unsafe UnsafeRawPointer(
-            Unmanaged.passRetained(Ownership.Immutable(value)).toOpaque()
+        let address = unsafe UInt(
+            bitPattern: Unmanaged.passRetained(Ownership.Immutable(value)).toOpaque()
         )
-        lock.withLock { _ in
+        unsafe storage.withLock { storage in
             let id = ObjectIdentifier(K.self)
 
             if let oldPtr = unsafe storage[id] {
                 unsafe Unmanaged<AnyObject>.fromOpaque(oldPtr).release()
             }
 
-            unsafe storage[id] = ptr
+            unsafe storage[id] = UnsafeRawPointer(bitPattern: address)
         }
     }
 
     @discardableResult
     public func remove<K: Witness.Key.Test>(_ key: K.Type) -> K.Value?
     where K.Value: Copyable & Escapable {
-        lock.withLock { _ in
+        unsafe storage.withLock { storage in
             let id = ObjectIdentifier(K.self)
             guard let ptr = unsafe storage.removeValue(forKey: id) else {
                 return nil

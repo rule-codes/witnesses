@@ -3,19 +3,17 @@ import Text
 
 @testable import Witnesses
 
-enum `Source.Location Tests` {}
-
-extension `Source.Location Tests` {
+extension Source.Location {
     @Suite
     struct Test {
         @Suite struct Unit {}
-        @Suite struct EdgeCase {}
+        @Suite struct `Edge Case` {}
         @Suite struct Integration {}
         @Suite(.serialized) struct Performance {}
     }
 }
 
-extension `Source.Location Tests`.Test.Unit {
+extension Source.Location.Test.Unit {
     @Test
     func `Location stores fileID, filePath, line, and column`() {
         let location = Source.Location(
@@ -60,7 +58,7 @@ extension `Source.Location Tests`.Test.Unit {
     }
 }
 
-extension `Source.Location Tests`.Test.EdgeCase {
+extension Source.Location.Test.`Edge Case` {
     @Test
     func `Location with empty fileID`() {
         let location = Source.Location(
@@ -114,7 +112,7 @@ extension `Source.Location Tests`.Test.EdgeCase {
     }
 }
 
-extension `Source.Location Tests`.Test.Integration {
+extension Source.Location.Test.Integration {
     @Test
     func `Location equality`() {
         let loc1 = Source.Location(
@@ -164,7 +162,7 @@ extension `Source.Location Tests`.Test.Integration {
     }
 }
 
-extension `Source.Location Tests`.Test.Performance {
+extension Source.Location.Test.Performance {
     @Test
     func `Location creation`() {
 

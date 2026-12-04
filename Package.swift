@@ -21,10 +21,6 @@ let package = Package(
             name: "Witnesses Macros",
             targets: ["Witnesses Macros"]
         ),
-        .library(
-            name: "Witnesses Test Support",
-            targets: ["Witnesses Test Support"]
-        ),
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/text", branch: "main"),
@@ -98,13 +94,6 @@ let package = Package(
                 .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
                 .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             ]
-        ),
-        .target(
-            name: "Witnesses Test Support",
-            dependencies: [
-                .target(name: "Witnesses")
-            ],
-            path: "Tests/Support"
         ),
         .testTarget(
             name: "Witnesses Tests",

@@ -3,18 +3,16 @@ import SwiftDiagnostics
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
-struct EnumCase: Sendable {
-    let name: String
-    let parameters: [EnumCaseParameter]
+extension Plugin.Witness {
+
+    struct Case: Sendable {
+        let name: String
+        let parameters: [Plugin.Witness.Case.Parameter]
+    }
 }
 
-struct EnumCaseParameter: Sendable {
-    let label: String?
-    let type: String
-}
-
-func extractEnumCases(from enumDecl: EnumDeclSyntax) -> [EnumCase] {
-    var cases: [EnumCase] = []
+func extractEnumCases(from enumDecl: EnumDeclSyntax) -> [Plugin.Witness.Case] {
+    var cases: [Plugin.Witness.Case] = []
 
     for member in enumDecl.memberBlock.members {
         guard let caseDecl = member.decl.as(EnumCaseDeclSyntax.self) else {
@@ -23,13 +21,13 @@ func extractEnumCases(from enumDecl: EnumDeclSyntax) -> [EnumCase] {
 
         for element in caseDecl.elements {
             let name = element.name.text
-            var parameters: [EnumCaseParameter] = []
+            var parameters: [Plugin.Witness.Case.Parameter] = []
 
             if let parameterClause = element.parameterClause {
                 for param in parameterClause.parameters {
                     let label = param.firstName?.text
                     parameters.append(
-                        EnumCaseParameter(
+                        Plugin.Witness.Case.Parameter(
                             label: label,
                             type: param.type.trimmedDescription
                         )
@@ -37,14 +35,14 @@ func extractEnumCases(from enumDecl: EnumDeclSyntax) -> [EnumCase] {
                 }
             }
 
-            cases.append(EnumCase(name: name, parameters: parameters))
+            cases.append(Plugin.Witness.Case(name: name, parameters: parameters))
         }
     }
 
     return cases
 }
 
-func generateEnumPrismMembers(for cases: [EnumCase], enumName: String) -> [DeclSyntax] {
+func generateEnumPrismMembers(for cases: [Plugin.Witness.Case], enumName: String) -> [DeclSyntax] {
     var members: [DeclSyntax] = []
 
     for enumCase in cases {
@@ -58,7 +56,7 @@ func generateEnumPrismMembers(for cases: [EnumCase], enumName: String) -> [DeclS
         "case .\(escapeIdentifier(c.name)): Ordinal::Ordinal(\(index))"
     }.joined(separator: "\n                ")
     let uncheckedInitCases = cases.enumerated().map { index, c in
-        if index == cases.count - 1 {
+        if index == cases.indices.last {
             "default: self = .\(escapeIdentifier(c.name))"
         } else {
             "case \(index): self = .\(escapeIdentifier(c.name))"
@@ -153,7 +151,7 @@ func generateEnumPrismMembers(for cases: [EnumCase], enumName: String) -> [DeclS
     return members
 }
 
-private func generateEnumComputedProperty(for enumCase: EnumCase) -> DeclSyntax {
+private func generateEnumComputedProperty(for enumCase: Plugin.Witness.Case) -> DeclSyntax {
     if enumCase.parameters.isEmpty {
         return """
             @inlinable
@@ -205,8 +203,8 @@ private func generateEnumComputedProperty(for enumCase: EnumCase) -> DeclSyntax 
     }
 }
 
-private func generateEnumPrismProperty(for enumCase: EnumCase, enumName: String) -> String {
-    let prismCase = PrismCase(
+private func generateEnumPrismProperty(for enumCase: Plugin.Witness.Case, enumName: String) -> String {
+    let prismCase = Plugin.Witness.Prism(
         caseName: escapeIdentifier(enumCase.name),
         rootTypeName: enumName,
         parameters: enumCase.parameters.map {
@@ -219,13 +217,7 @@ private func generateEnumPrismProperty(for enumCase: EnumCase, enumName: String)
     return generatePrism(for: prismCase)
 }
 
-struct PrismCase {
-    let caseName: String
-    let rootTypeName: String
-    let parameters: [(label: String?, type: String)]
-}
-
-func generatePrism(for prismCase: PrismCase) -> String {
+func generatePrism(for prismCase: Plugin.Witness.Prism) -> String {
     let name = prismCase.caseName
     let root = prismCase.rootTypeName
 

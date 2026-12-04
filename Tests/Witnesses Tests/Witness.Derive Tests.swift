@@ -2,23 +2,21 @@ import Testing
 
 @testable import Witnesses
 
-enum `Witness.Derive Tests` {}
-
-extension `Witness.Derive Tests` {
+extension Witness.Derive {
     @Suite
     struct Test {
         @Suite struct Unit {}
-        @Suite struct EdgeCase {}
+        @Suite struct `Edge Case` {}
         @Suite struct Integration {}
         @Suite(.serialized) struct Performance {}
     }
 }
 
-extension `Witness.Derive Tests`.Test.Unit {
+extension Witness.Derive.Test.Unit {
     @Test
     func `Mock generates static method with value parameters`() async throws {
 
-        let api = MockableAPI.mock(
+        let api = Fixture.Mockable.mock(
             fetchUser: "Test User",
             getCount: 42
 
@@ -35,7 +33,7 @@ extension `Witness.Derive Tests`.Test.Unit {
 
     @Test
     func `Mock with all explicit values`() async throws {
-        let api = MockableAPI.mock(
+        let api = Fixture.Mockable.mock(
             fetchUser: "Explicit User",
             getCount: 100,
             deleteUser: ()
@@ -50,7 +48,7 @@ extension `Witness.Derive Tests`.Test.Unit {
 
     @Test
     func `Mock returns same value for any input`() async throws {
-        let api = MockableAPI.mock(
+        let api = Fixture.Mockable.mock(
             fetchUser: "Always This",
             getCount: 0
         )
@@ -67,8 +65,8 @@ extension `Witness.Derive Tests`.Test.Unit {
     @Test
     func `Mock also has unimplemented available`() async throws {
 
-        let mockApi = MockableAPI.mock(fetchUser: "Test", getCount: 0)
-        let unimplApi = MockableAPI.unimplemented()
+        let mockApi = Fixture.Mockable.mock(fetchUser: "Test", getCount: 0)
+        let unimplApi = Fixture.Mockable.unimplemented()
 
         let result = try await mockApi.fetchUser(id: 1)
         #expect(result == "Test")
@@ -79,34 +77,34 @@ extension `Witness.Derive Tests`.Test.Unit {
     }
 }
 
-extension `Witness.Derive Tests`.Test.Unit {
+extension Witness.Derive.Test.Unit {
     @Test
     func `Generator callAsFunction returns closure result`() throws {
-        let gen = IntGenerator(generate: { 42 })
+        let gen = Fixture.Generator(generate: { 42 })
         let result = try gen()
         #expect(result == 42)
     }
 
     @Test
     func `Generator constant returns same value`() throws {
-        let gen = IntGenerator.constant(99)
+        let gen = Fixture.Generator.constant(99)
         #expect(try gen() == 99)
         #expect(try gen() == 99)
     }
 
     @Test
     func `Generator unimplemented throws`() {
-        let gen = IntGenerator.unimplemented()
+        let gen = Fixture.Generator.unimplemented()
         #expect(throws: Witness.Unimplemented.Error.self) {
             _ = try gen()
         }
     }
 }
 
-extension `Witness.Derive Tests`.Test.EdgeCase {
+extension Witness.Derive.Test.`Edge Case` {
     @Test
     func `Mock with empty string value`() async throws {
-        let api = MockableAPI.mock(
+        let api = Fixture.Mockable.mock(
             fetchUser: "",
             getCount: 0
         )
@@ -117,7 +115,7 @@ extension `Witness.Derive Tests`.Test.EdgeCase {
 
     @Test
     func `Mock with negative count`() async throws {
-        let api = MockableAPI.mock(
+        let api = Fixture.Mockable.mock(
             fetchUser: "User",
             getCount: -1
         )
@@ -128,7 +126,7 @@ extension `Witness.Derive Tests`.Test.EdgeCase {
 
     @Test
     func `Mock with zero count`() async throws {
-        let api = MockableAPI.mock(
+        let api = Fixture.Mockable.mock(
             fetchUser: "User",
             getCount: 0
         )
@@ -139,7 +137,7 @@ extension `Witness.Derive Tests`.Test.EdgeCase {
 
     @Test
     func `Mock with large count`() async throws {
-        let api = MockableAPI.mock(
+        let api = Fixture.Mockable.mock(
             fetchUser: "User",
             getCount: Int.max
         )
@@ -149,10 +147,10 @@ extension `Witness.Derive Tests`.Test.EdgeCase {
     }
 }
 
-extension `Witness.Derive Tests`.Test.Integration {
+extension Witness.Derive.Test.Integration {
     @Test
     func `Mock in context scope`() async throws {
-        let mockApi = MockableAPI.mock(
+        let mockApi = Fixture.Mockable.mock(
             fetchUser: "Context User",
             getCount: 42
         )
@@ -167,8 +165,8 @@ extension `Witness.Derive Tests`.Test.Integration {
 
     @Test
     func `Multiple mock instances are independent`() async throws {
-        let mock1 = MockableAPI.mock(fetchUser: "User 1", getCount: 1)
-        let mock2 = MockableAPI.mock(fetchUser: "User 2", getCount: 2)
+        let mock1 = Fixture.Mockable.mock(fetchUser: "User 1", getCount: 1)
+        let mock2 = Fixture.Mockable.mock(fetchUser: "User 2", getCount: 2)
 
         let user1 = try await mock1.fetchUser(id: 1)
         let user2 = try await mock2.fetchUser(id: 1)
@@ -178,22 +176,22 @@ extension `Witness.Derive Tests`.Test.Integration {
     }
 }
 
-extension `Witness.Derive Tests`.Test.Performance {
+extension Witness.Derive.Test.Performance {
     @Test
     func `Mock creation`() {
 
         for _ in 0..<100 {
-            _ = MockableAPI.mock(fetchUser: "User", getCount: 42)
+            _ = Fixture.Mockable.mock(fetchUser: "User", getCount: 42)
         }
 
         for _ in 0..<1000 {
-            _ = MockableAPI.mock(fetchUser: "User", getCount: 42)
+            _ = Fixture.Mockable.mock(fetchUser: "User", getCount: 42)
         }
     }
 
     @Test
     func `Mock invocation`() async throws {
-        let api = MockableAPI.mock(fetchUser: "User", getCount: 42)
+        let api = Fixture.Mockable.mock(fetchUser: "User", getCount: 42)
 
         for _ in 0..<100 {
             _ = try await api.fetchUser(id: 1)

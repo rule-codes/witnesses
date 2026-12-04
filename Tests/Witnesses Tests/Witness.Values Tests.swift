@@ -2,33 +2,31 @@ import Testing
 
 @testable import Witnesses
 
-enum `Witness.Values Tests` {}
-
-extension `Witness.Values Tests` {
+extension Witness.Values {
     @Suite
     struct Test {
         @Suite struct Unit {}
-        @Suite struct EdgeCase {}
+        @Suite struct `Edge Case` {}
         @Suite struct Integration {}
         @Suite(.serialized) struct Performance {}
     }
 }
 
-extension `Witness.Values Tests`.Test.Unit {
+extension Witness.Values.Test.Unit {
     @Test
     func `Values container stores and retrieves witnesses`() async throws {
         var values = Witness.Values()
 
-        let initial = values[TestAPI.self]
+        let initial = values[Fixture.API.self]
         let initialResult = try await initial.fetch(id: 1)
         #expect(initialResult == "Live result for 1")
 
-        values[TestAPI.self] = TestAPI(
+        values[Fixture.API.self] = Fixture.API(
             fetch: { id in "Custom result for \(id)" },
             update: { _, _ in }
         )
 
-        let custom = values[TestAPI.self]
+        let custom = values[Fixture.API.self]
         let customResult = try await custom.fetch(id: 1)
         #expect(customResult == "Custom result for 1")
     }
@@ -36,8 +34,8 @@ extension `Witness.Values Tests`.Test.Unit {
     @Test
     func `Test mode returns testValue by default`() async throws {
 
-        let api = Witness.Context.withTest {
-            Witness.Context[TestAPI.self]
+        let api = Witness.Context.with(mode: .test) {
+            Witness.Context[Fixture.API.self]
         }
         let result = try await api.fetch(id: 1)
         #expect(result == "Test result for 1")
@@ -46,7 +44,7 @@ extension `Witness.Values Tests`.Test.Unit {
     @Test
     func `Live mode returns liveValue by default`() async throws {
 
-        let api = Witness.Context[TestAPI.self]
+        let api = Witness.Context[Fixture.API.self]
         let result = try await api.fetch(id: 1)
         #expect(result == "Live result for 1")
     }
@@ -55,7 +53,7 @@ extension `Witness.Values Tests`.Test.Unit {
     func `Default init creates live context`() async throws {
         let values = Witness.Values()
 
-        let api = values[TestAPI.self]
+        let api = values[Fixture.API.self]
         let result = try await api.fetch(id: 1)
         #expect(result == "Live result for 1")
     }
@@ -64,7 +62,7 @@ extension `Witness.Values Tests`.Test.Unit {
     func `withValue resolves liveValue by default`() {
         let values = Witness.Values()
 
-        values.withValue(for: HandleProvider.self, mode: .live) { value in
+        values.withValue(for: Fixture.Unique.Provider.self, mode: .live) { value in
             #expect(value.id == 1)
         }
     }
@@ -73,7 +71,7 @@ extension `Witness.Values Tests`.Test.Unit {
     func `withValue resolves testValue in test mode`() {
         let values = Witness.Values()
 
-        values.withValue(for: HandleProvider.self, mode: .test) { value in
+        values.withValue(for: Fixture.Unique.Provider.self, mode: .test) { value in
             #expect(value.id == 99)
         }
     }
@@ -82,7 +80,7 @@ extension `Witness.Values Tests`.Test.Unit {
     func `withValue resolves previewValue in preview mode`() {
         let values = Witness.Values()
 
-        values.withValue(for: HandleProvider.self, mode: .preview) { value in
+        values.withValue(for: Fixture.Unique.Provider.self, mode: .preview) { value in
             #expect(value.id == 50)
         }
     }
@@ -91,7 +89,7 @@ extension `Witness.Values Tests`.Test.Unit {
     func `withValue returns closure result`() {
         let values = Witness.Values()
 
-        let doubled = values.withValue(for: HandleProvider.self, mode: .live) { value in
+        let doubled = values.withValue(for: Fixture.Unique.Provider.self, mode: .live) { value in
             value.id * 2
         }
         #expect(doubled == 2)
@@ -101,9 +99,9 @@ extension `Witness.Values Tests`.Test.Unit {
     func `set stores noncopyable value`() {
         var values = Witness.Values()
 
-        values.set(HandleProvider.self, UniqueHandle(id: 42))
+        values.set(Fixture.Unique.Provider.self, Fixture.Unique(id: 42))
 
-        values.withValue(for: HandleProvider.self, mode: .live) { value in
+        values.withValue(for: Fixture.Unique.Provider.self, mode: .live) { value in
             #expect(value.id == 42)
         }
     }
@@ -111,15 +109,15 @@ extension `Witness.Values Tests`.Test.Unit {
     @Test
     func `set overrides default for all modes`() {
         var values = Witness.Values()
-        values.set(HandleProvider.self, UniqueHandle(id: 42))
+        values.set(Fixture.Unique.Provider.self, Fixture.Unique(id: 42))
 
-        values.withValue(for: HandleProvider.self, mode: .live) { value in
+        values.withValue(for: Fixture.Unique.Provider.self, mode: .live) { value in
             #expect(value.id == 42)
         }
-        values.withValue(for: HandleProvider.self, mode: .test) { value in
+        values.withValue(for: Fixture.Unique.Provider.self, mode: .test) { value in
             #expect(value.id == 42)
         }
-        values.withValue(for: HandleProvider.self, mode: .preview) { value in
+        values.withValue(for: Fixture.Unique.Provider.self, mode: .preview) { value in
             #expect(value.id == 42)
         }
     }
@@ -127,7 +125,7 @@ extension `Witness.Values Tests`.Test.Unit {
     @Test
     func `Copyable subscript get still works`() async throws {
         let values = Witness.Values()
-        let api = values[TestAPI.self]
+        let api = values[Fixture.API.self]
         let result = try await api.fetch(id: 1)
         #expect(result == "Live result for 1")
     }
@@ -135,11 +133,11 @@ extension `Witness.Values Tests`.Test.Unit {
     @Test
     func `Copyable subscript set still works`() async throws {
         var values = Witness.Values()
-        values[TestAPI.self] = TestAPI(
+        values[Fixture.API.self] = Fixture.API(
             fetch: { id in "Custom \(id)" },
             update: { _, _ in }
         )
-        let api = values[TestAPI.self]
+        let api = values[Fixture.API.self]
         let result = try await api.fetch(id: 1)
         #expect(result == "Custom 1")
     }
@@ -147,9 +145,9 @@ extension `Witness.Values Tests`.Test.Unit {
     @Test
     func `Preparation store withValue accesses prepared noncopyable value`() {
         let store = Witness.Preparation.Store()
-        store.set(HandleProvider.self, value: UniqueHandle(id: 77))
+        store.set(Fixture.Unique.Provider.self, value: Fixture.Unique(id: 77))
 
-        let result = store.withValue(HandleProvider.self) { value in
+        let result = store.peek(Fixture.Unique.Provider.self) { value in
             value.id
         }
         #expect(result == 77)
@@ -159,7 +157,7 @@ extension `Witness.Values Tests`.Test.Unit {
     func `Preparation store withValue returns nil when not prepared`() {
         let store = Witness.Preparation.Store()
 
-        let result: Int? = store.withValue(HandleProvider.self) { value in
+        let result: Int? = store.peek(Fixture.Unique.Provider.self) { value in
             value.id
         }
         #expect(result == nil)
@@ -169,13 +167,13 @@ extension `Witness.Values Tests`.Test.Unit {
     func `Copyable Preparation Store get still works`() {
         let store = Witness.Preparation.Store()
         store.set(
-            TestAPI.self,
-            value: TestAPI(
+            Fixture.API.self,
+            value: Fixture.API(
                 fetch: { _ in "Prepared" },
                 update: { _, _ in }
             )
         )
-        let api = store.get(TestAPI.self)
+        let api = store.get(Fixture.API.self)
         #expect(api != nil)
     }
 
@@ -183,34 +181,34 @@ extension `Witness.Values Tests`.Test.Unit {
     func `Copyable Preparation Store remove still works`() {
         let store = Witness.Preparation.Store()
         store.set(
-            TestAPI.self,
-            value: TestAPI(
+            Fixture.API.self,
+            value: Fixture.API(
                 fetch: { _ in "Prepared" },
                 update: { _, _ in }
             )
         )
-        let removed = store.remove(TestAPI.self)
+        let removed = store.remove(Fixture.API.self)
         #expect(removed != nil)
-        #expect(store.get(TestAPI.self) == nil)
+        #expect(store.get(Fixture.API.self) == nil)
     }
 }
 
-extension `Witness.Values Tests`.Test.EdgeCase {
+extension Witness.Values.Test.`Edge Case` {
     @Test
     func `Overwriting a value replaces it`() async throws {
         var values = Witness.Values()
 
-        values[TestAPI.self] = TestAPI(
+        values[Fixture.API.self] = Fixture.API(
             fetch: { _ in "First" },
             update: { _, _ in }
         )
 
-        values[TestAPI.self] = TestAPI(
+        values[Fixture.API.self] = Fixture.API(
             fetch: { _ in "Second" },
             update: { _, _ in }
         )
 
-        let api = values[TestAPI.self]
+        let api = values[Fixture.API.self]
         let result = try await api.fetch(id: 1)
         #expect(result == "Second")
     }
@@ -219,24 +217,24 @@ extension `Witness.Values Tests`.Test.EdgeCase {
     func `Multiple different keys are independent`() async throws {
         var values = Witness.Values()
 
-        values[TestAPI.self] = TestAPI(
-            fetch: { _ in "Custom TestAPI" },
+        values[Fixture.API.self] = Fixture.API(
+            fetch: { _ in "Custom Fixture.API" },
             update: { _, _ in }
         )
 
-        let testApi = values[TestAPI.self]
+        let testApi = values[Fixture.API.self]
         let testResult = try await testApi.fetch(id: 1)
-        #expect(testResult == "Custom TestAPI")
+        #expect(testResult == "Custom Fixture.API")
     }
 
     @Test
     func `set replaces previously stored noncopyable value`() {
         var values = Witness.Values()
 
-        values.set(HandleProvider.self, UniqueHandle(id: 1))
-        values.set(HandleProvider.self, UniqueHandle(id: 2))
+        values.set(Fixture.Unique.Provider.self, Fixture.Unique(id: 1))
+        values.set(Fixture.Unique.Provider.self, Fixture.Unique(id: 2))
 
-        values.withValue(for: HandleProvider.self, mode: .live) { value in
+        values.withValue(for: Fixture.Unique.Provider.self, mode: .live) { value in
             #expect(value.id == 2)
         }
     }
@@ -245,13 +243,13 @@ extension `Witness.Values Tests`.Test.EdgeCase {
     func `Multiple noncopyable keys are independent`() {
         var values = Witness.Values()
 
-        values.set(HandleProvider.self, UniqueHandle(id: 42))
-        values.set(TokenProvider.self, UniqueHandle(id: 84))
+        values.set(Fixture.Unique.Provider.self, Fixture.Unique(id: 42))
+        values.set(Fixture.Unique.Token.self, Fixture.Unique(id: 84))
 
-        values.withValue(for: HandleProvider.self, mode: .live) { value in
+        values.withValue(for: Fixture.Unique.Provider.self, mode: .live) { value in
             #expect(value.id == 42)
         }
-        values.withValue(for: TokenProvider.self, mode: .live) { value in
+        values.withValue(for: Fixture.Unique.Token.self, mode: .live) { value in
             #expect(value.id == 84)
         }
     }
@@ -259,16 +257,16 @@ extension `Witness.Values Tests`.Test.EdgeCase {
     @Test
     func `Noncopyable withValue falls through to prepared store`() {
         let store = Witness.Preparation.Store()
-        store.set(HandleProvider.self, value: UniqueHandle(id: 77))
+        store.set(Fixture.Unique.Provider.self, value: Fixture.Unique(id: 77))
 
         var values = Witness.Values(preparedStore: store)
 
-        values.withValue(for: HandleProvider.self, mode: .live) { value in
+        values.withValue(for: Fixture.Unique.Provider.self, mode: .live) { value in
             #expect(value.id == 77)
         }
 
-        values.set(HandleProvider.self, UniqueHandle(id: 42))
-        values.withValue(for: HandleProvider.self, mode: .live) { value in
+        values.set(Fixture.Unique.Provider.self, Fixture.Unique(id: 42))
+        values.withValue(for: Fixture.Unique.Provider.self, mode: .live) { value in
             #expect(value.id == 42)
         }
     }
@@ -277,7 +275,7 @@ extension `Witness.Values Tests`.Test.EdgeCase {
     func `withValue works with Copyable values too`() {
         let values = Witness.Values()
 
-        let result = values.withValue(for: TestAPI.self, mode: .live) { _ in
+        let result = values.withValue(for: Fixture.API.self, mode: .live) { _ in
             true
         }
         #expect(result == true)
@@ -286,17 +284,17 @@ extension `Witness.Values Tests`.Test.EdgeCase {
     @Test
     func `Merging preserves noncopyable values from both containers`() {
         var a = Witness.Values()
-        a.set(HandleProvider.self, UniqueHandle(id: 10))
+        a.set(Fixture.Unique.Provider.self, Fixture.Unique(id: 10))
 
         var b = Witness.Values()
-        b.set(TokenProvider.self, UniqueHandle(id: 20))
+        b.set(Fixture.Unique.Token.self, Fixture.Unique(id: 20))
 
         let merged = a.merging(b)
 
-        merged.withValue(for: HandleProvider.self, mode: .live) { value in
+        merged.withValue(for: Fixture.Unique.Provider.self, mode: .live) { value in
             #expect(value.id == 10)
         }
-        merged.withValue(for: TokenProvider.self, mode: .live) { value in
+        merged.withValue(for: Fixture.Unique.Token.self, mode: .live) { value in
             #expect(value.id == 20)
         }
     }
@@ -304,47 +302,47 @@ extension `Witness.Values Tests`.Test.EdgeCase {
     @Test
     func `Merging with overlap uses latter container`() {
         var a = Witness.Values()
-        a.set(HandleProvider.self, UniqueHandle(id: 10))
+        a.set(Fixture.Unique.Provider.self, Fixture.Unique(id: 10))
 
         var b = Witness.Values()
-        b.set(HandleProvider.self, UniqueHandle(id: 20))
+        b.set(Fixture.Unique.Provider.self, Fixture.Unique(id: 20))
 
         let merged = a.merging(b)
 
-        merged.withValue(for: HandleProvider.self, mode: .live) { value in
+        merged.withValue(for: Fixture.Unique.Provider.self, mode: .live) { value in
             #expect(value.id == 20)
         }
     }
 }
 
-extension `Witness.Values Tests`.Test.Performance {
+extension Witness.Values.Test.Performance {
     @Test
     func `Subscript access`() async throws {
         let values = Witness.Values()
 
         for _ in 0..<100 {
-            _ = values[TestAPI.self]
+            _ = values[Fixture.API.self]
         }
 
         for _ in 0..<1000 {
-            _ = values[TestAPI.self]
+            _ = values[Fixture.API.self]
         }
     }
 
     @Test
     func `Subscript write`() {
         var values = Witness.Values()
-        let api = TestAPI(
+        let api = Fixture.API(
             fetch: { _ in "Test" },
             update: { _, _ in }
         )
 
         for _ in 0..<100 {
-            values[TestAPI.self] = api
+            values[Fixture.API.self] = api
         }
 
         for _ in 0..<1000 {
-            values[TestAPI.self] = api
+            values[Fixture.API.self] = api
         }
     }
 
@@ -353,11 +351,11 @@ extension `Witness.Values Tests`.Test.Performance {
         let values = Witness.Values()
 
         for _ in 0..<100 {
-            values.withValue(for: HandleProvider.self, mode: .live) { _ in }
+            values.withValue(for: Fixture.Unique.Provider.self, mode: .live) { _ in }
         }
 
         for _ in 0..<1000 {
-            values.withValue(for: HandleProvider.self, mode: .live) { _ in }
+            values.withValue(for: Fixture.Unique.Provider.self, mode: .live) { _ in }
         }
     }
 
@@ -366,11 +364,11 @@ extension `Witness.Values Tests`.Test.Performance {
         var values = Witness.Values()
 
         for _ in 0..<100 {
-            values.set(HandleProvider.self, UniqueHandle(id: 1))
+            values.set(Fixture.Unique.Provider.self, Fixture.Unique(id: 1))
         }
 
         for _ in 0..<1000 {
-            values.set(HandleProvider.self, UniqueHandle(id: 1))
+            values.set(Fixture.Unique.Provider.self, Fixture.Unique(id: 1))
         }
     }
 }
