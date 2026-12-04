@@ -213,17 +213,31 @@ extension Witness.Context {
 
 extension Witness.Context {
 
+    @available(*, deprecated, message: "rewrite: with(mode: .test, operation: $0)")
+    public static func withTest<T, E: Swift.Error>(
+        operation: () throws(E) -> T
+    ) throws(E) -> T {
+        try with(mode: .test, operation: operation)
+    }
+
     @available(*, deprecated, message: "rewrite: with(mode: .test, $0, operation: $1)")
     public static func withTest<T, E: Swift.Error>(
-        _ modify: ((inout Witness.Values) -> Void)? = nil,
+        _ modify: ((inout Witness.Values) -> Void)?,
         operation: () throws(E) -> T
     ) throws(E) -> T {
         try with(mode: .test, modify, operation: operation)
     }
 
+    @available(*, deprecated, message: "rewrite: with(mode: .preview, operation: $0)")
+    public static func withPreview<T, E: Swift.Error>(
+        operation: () throws(E) -> T
+    ) throws(E) -> T {
+        try with(mode: .preview, operation: operation)
+    }
+
     @available(*, deprecated, message: "rewrite: with(mode: .preview, $0, operation: $1)")
     public static func withPreview<T, E: Swift.Error>(
-        _ modify: ((inout Witness.Values) -> Void)? = nil,
+        _ modify: ((inout Witness.Values) -> Void)?,
         operation: () throws(E) -> T
     ) throws(E) -> T {
         try with(mode: .preview, modify, operation: operation)
@@ -232,20 +246,38 @@ extension Witness.Context {
 
 extension Witness.Context {
 
+    @available(*, deprecated, message: "rewrite: with(mode: .test, operation: $0)")
+    nonisolated(nonsending)
+        public static func withTest<T, E: Swift.Error>(
+            operation: nonisolated(nonsending) () async throws(E) -> T
+        ) async throws(E) -> T
+    {
+        try await with(mode: .test, operation: operation)
+    }
+
     @available(*, deprecated, message: "rewrite: with(mode: .test, $0, operation: $1)")
     nonisolated(nonsending)
         public static func withTest<T, E: Swift.Error>(
-            _ modify: ((inout Witness.Values) -> Void)? = nil,
+            _ modify: ((inout Witness.Values) -> Void)?,
             operation: nonisolated(nonsending) () async throws(E) -> T
         ) async throws(E) -> T
     {
         try await with(mode: .test, modify, operation: operation)
     }
 
+    @available(*, deprecated, message: "rewrite: with(mode: .preview, operation: $0)")
+    nonisolated(nonsending)
+        public static func withPreview<T, E: Swift.Error>(
+            operation: nonisolated(nonsending) () async throws(E) -> T
+        ) async throws(E) -> T
+    {
+        try await with(mode: .preview, operation: operation)
+    }
+
     @available(*, deprecated, message: "rewrite: with(mode: .preview, $0, operation: $1)")
     nonisolated(nonsending)
         public static func withPreview<T, E: Swift.Error>(
-            _ modify: ((inout Witness.Values) -> Void)? = nil,
+            _ modify: ((inout Witness.Values) -> Void)?,
             operation: nonisolated(nonsending) () async throws(E) -> T
         ) async throws(E) -> T
     {
