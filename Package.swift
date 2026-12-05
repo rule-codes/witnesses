@@ -21,10 +21,6 @@ let package = Package(
             name: "Witnesses Macros",
             targets: ["Witnesses Macros"]
         ),
-        .library(
-            name: "Witnesses Test Support",
-            targets: ["Witnesses Test Support"]
-        ),
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/text", branch: "main"),
@@ -99,13 +95,6 @@ let package = Package(
                 .product(name: "SwiftDiagnostics", package: "swift-syntax"),
             ]
         ),
-        .target(
-            name: "Witnesses Test Support",
-            dependencies: [
-                .target(name: "Witnesses")
-            ],
-            path: "Tests/Support"
-        ),
         .testTarget(
             name: "Witnesses Tests",
             dependencies: [
@@ -124,17 +113,15 @@ let package = Package(
 )
 
 for target in package.targets where ![.system, .binary, .plugin, .macro].contains(target.type) {
-    let ecosystem: [SwiftSetting] = [
-        .strictMemorySafety(),
-        .enableUpcomingFeature("ExistentialAny"),
-        .enableUpcomingFeature("InternalImportsByDefault"),
-        .enableUpcomingFeature("MemberImportVisibility"),
-        .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
-        .enableExperimentalFeature("Lifetimes"),
-        .enableUpcomingFeature("InferIsolatedConformances"),
-    ]
-
-    let package: [SwiftSetting] = []
-
-    target.swiftSettings = (target.swiftSettings ?? []) + ecosystem + package
+    target.swiftSettings =
+        (target.swiftSettings ?? []) + [
+            .strictMemorySafety(),
+            .enableUpcomingFeature("ExistentialAny"),
+            .enableUpcomingFeature("InternalImportsByDefault"),
+            .enableUpcomingFeature("MemberImportVisibility"),
+            .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+            .enableUpcomingFeature("InferIsolatedConformances"),
+            .enableExperimentalFeature("Lifetimes"),
+            .treatAllWarnings(as: .error),
+        ]
 }

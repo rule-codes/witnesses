@@ -3,19 +3,17 @@ import Text
 
 @testable import Witnesses
 
-enum `Witness.Unimplemented.Error Tests` {}
-
-extension `Witness.Unimplemented.Error Tests` {
+extension Witness.Unimplemented.Error {
     @Suite
     struct Test {
         @Suite struct Unit {}
-        @Suite struct EdgeCase {}
+        @Suite struct `Edge Case` {}
         @Suite struct Integration {}
         @Suite(.serialized) struct Performance {}
     }
 }
 
-extension `Witness.Unimplemented.Error Tests`.Test.Unit {
+extension Witness.Unimplemented.Error.Test.Unit {
     @Test
     func `Error stores witness, operation, and location`() {
         let location = Source.Location(
@@ -91,7 +89,7 @@ extension `Witness.Unimplemented.Error Tests`.Test.Unit {
     }
 }
 
-extension `Witness.Unimplemented.Error Tests`.Test.EdgeCase {
+extension Witness.Unimplemented.Error.Test.`Edge Case` {
     @Test
     func `Error with empty witness name`() {
         let location = Source.Location(
@@ -161,7 +159,7 @@ extension `Witness.Unimplemented.Error Tests`.Test.EdgeCase {
     }
 }
 
-extension `Witness.Unimplemented.Error Tests`.Test.Integration {
+extension Witness.Unimplemented.Error.Test.Integration {
     @Test
     func `Error equality`() {
         let loc1 = Source.Location(
@@ -202,7 +200,7 @@ extension `Witness.Unimplemented.Error Tests`.Test.Integration {
 
     @Test
     func `Error can be caught and rethrown`() async throws {
-        let api = TestAPI.unimplemented()
+        let api = Fixture.API.unimplemented()
 
         do throws(Witness.Unimplemented.Error) {
             _ = try await api.fetch(id: 1)
@@ -220,7 +218,7 @@ extension `Witness.Unimplemented.Error Tests`.Test.Integration {
     }
 }
 
-extension `Witness.Unimplemented.Error Tests`.Test.Performance {
+extension Witness.Unimplemented.Error.Test.Performance {
     @Test
     func `Error creation`() {
         let location = Source.Location(

@@ -18,7 +18,7 @@ extension Witness.Resolution.Stack {
     public static var current: Witness.Resolution.Stack = Self()
 
     @inlinable
-    public static func withPushed<K: Witness.Key, T>(
+    public static func push<K: Witness.Key, T>(
         _ key: K.Type,
         mode: Witness.Context.Mode,
         operation: () -> Result<T, Witness.Resolution.Error>
@@ -39,7 +39,7 @@ extension Witness.Resolution.Stack {
 
     @inlinable
     nonisolated(nonsending)
-        public static func withPushed<K: Witness.Key, T>(
+        public static func push<K: Witness.Key, T>(
             _ key: K.Type,
             mode: Witness.Context.Mode,
             operation: nonisolated(nonsending) () async -> Result<T, Witness.Resolution.Error>
@@ -57,5 +57,27 @@ extension Witness.Resolution.Stack {
         return await $current.withValue(stack) {
             await operation()
         }
+    }
+
+    @available(*, deprecated, renamed: "push(_:mode:operation:)")
+    @inlinable
+    public static func withPushed<K: Witness.Key, T>(
+        _ key: K.Type,
+        mode: Witness.Context.Mode,
+        operation: () -> Result<T, Witness.Resolution.Error>
+    ) -> Result<T, Witness.Resolution.Error> where K.Value: ~Copyable & ~Escapable {
+        push(key, mode: mode, operation: operation)
+    }
+
+    @available(*, deprecated, renamed: "push(_:mode:operation:)")
+    @inlinable
+    nonisolated(nonsending)
+        public static func withPushed<K: Witness.Key, T>(
+            _ key: K.Type,
+            mode: Witness.Context.Mode,
+            operation: nonisolated(nonsending) () async -> Result<T, Witness.Resolution.Error>
+        ) async -> Result<T, Witness.Resolution.Error>
+    where K.Value: ~Copyable & ~Escapable {
+        await push(key, mode: mode, operation: operation)
     }
 }

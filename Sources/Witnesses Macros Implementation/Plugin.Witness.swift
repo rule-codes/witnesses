@@ -3,55 +3,12 @@ import SwiftDiagnostics
 import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
-public struct WitnessMacro {}
+extension Plugin {
 
-struct DeriveOptions: OptionSet {
-    let rawValue: UInt8
+    public struct Witness {}
 }
 
-extension DeriveOptions {
-    static let mock = Self(rawValue: 1 << 0)
-    static let generator = Self(rawValue: 1 << 1)
-}
-
-private func parseDeriveOptions(from node: AttributeSyntax) -> DeriveOptions {
-    guard let arguments = node.arguments,
-        case .argumentList(let argList) = arguments,
-        let firstArg = argList.first
-    else {
-        return []
-    }
-
-    var options: DeriveOptions = []
-
-    if let memberAccess = firstArg.expression.as(MemberAccessExprSyntax.self) {
-        if let option = deriveOption(from: memberAccess.declName.baseName.text) {
-            options.insert(option)
-        }
-    }
-
-    else if let arrayExpr = firstArg.expression.as(ArrayExprSyntax.self) {
-        for element in arrayExpr.elements {
-            if let memberAccess = element.expression.as(MemberAccessExprSyntax.self) {
-                if let option = deriveOption(from: memberAccess.declName.baseName.text) {
-                    options.insert(option)
-                }
-            }
-        }
-    }
-
-    return options
-}
-
-private func deriveOption(from name: String) -> DeriveOptions? {
-    switch name {
-    case "mock": return .mock
-    case "generator": return .generator
-    default: return nil
-    }
-}
-
-extension WitnessMacro: MemberMacro {
+extension Plugin.Witness: MemberMacro {
     public static func expansion(
         of node: AttributeSyntax,
         providingMembersOf declaration: some DeclGroupSyntax,
@@ -65,9 +22,9 @@ extension WitnessMacro: MemberMacro {
 
         guard let structDecl = declaration.as(StructDeclSyntax.self) else {
             context.diagnose(
-                Diagnostic(
+                SwiftDiagnostics.Diagnostic(
                     node: node,
-                    message: WitnessDiagnostic.requiresStructOrEnum
+                    message: Plugin.Witness.Diagnostic.requiresStructOrEnum
                 )
             )
             return []
@@ -85,9 +42,9 @@ extension WitnessMacro: MemberMacro {
 
         guard !closureProperties.isEmpty else {
             context.diagnose(
-                Diagnostic(
+                SwiftDiagnostics.Diagnostic(
                     node: node,
-                    message: WitnessDiagnostic.noClosureProperties
+                    message: Plugin.Witness.Diagnostic.noClosureProperties
                 )
             )
             return []
@@ -196,9 +153,9 @@ extension WitnessMacro: MemberMacro {
 
         guard !enumCases.isEmpty else {
             context.diagnose(
-                Diagnostic(
+                SwiftDiagnostics.Diagnostic(
                     node: node,
-                    message: WitnessDiagnostic.noEnumCases
+                    message: Plugin.Witness.Diagnostic.noEnumCases
                 )
             )
             return []
@@ -209,7 +166,7 @@ extension WitnessMacro: MemberMacro {
     }
 }
 
-extension WitnessMacro: MemberAttributeMacro {
+extension Plugin.Witness: MemberAttributeMacro {
     public static func expansion(
         of node: AttributeSyntax,
         attachedTo declaration: some DeclGroupSyntax,
@@ -248,7 +205,7 @@ extension WitnessMacro: MemberAttributeMacro {
     }
 }
 
-extension WitnessMacro: ExtensionMacro {
+extension Plugin.Witness: ExtensionMacro {
     public static func expansion(
         of node: AttributeSyntax,
         attachedTo declaration: some DeclGroupSyntax,
@@ -285,6 +242,41 @@ extension WitnessMacro: ExtensionMacro {
 
 }
 
+private func parseDeriveOptions(from node: AttributeSyntax) -> Plugin.Witness.Options {
+    guard let arguments = node.arguments,
+        case .argumentList(let argList) = arguments,
+        let firstArg = argList.first
+    else {
+        return []
+    }
+
+    var options: Plugin.Witness.Options = []
+
+    if let memberAccess = firstArg.expression.as(MemberAccessExprSyntax.self) {
+        if let option = deriveOption(from: memberAccess.declName.baseName.text) {
+            options.insert(option)
+        }
+    } else if let arrayExpr = firstArg.expression.as(ArrayExprSyntax.self) {
+        for element in arrayExpr.elements {
+            if let memberAccess = element.expression.as(MemberAccessExprSyntax.self) {
+                if let option = deriveOption(from: memberAccess.declName.baseName.text) {
+                    options.insert(option)
+                }
+            }
+        }
+    }
+
+    return options
+}
+
+private func deriveOption(from name: String) -> Plugin.Witness.Options? {
+    switch name {
+    case "mock": return .mock
+    case "generator": return .generator
+    default: return nil
+    }
+}
+
 private let untypedErrorExistentialSpellings: Set<String> = [
     "any Swift.Error",
     "any Error",
@@ -295,6 +287,21 @@ private let untypedErrorExistentialSpellings: Set<String> = [
 private let normalizedUntypedErrorExistentialSpellings: Set<String> =
     Set(untypedErrorExistentialSpellings.map(removingWhitespace))
 
+/// The thrown type the generated code writes: `nil` for an untyped existential spelling, which
+/// is written as a bare `throws`, and for `Never`, which is written as no `throws` at all. Both
+/// keep the closure's type, and neither makes the expansion warn.
+private func typedThrowsType(_ type: TypeSyntax) -> TypeSyntax? {
+    let typeName = normalizedTypeSpelling(type)
+    guard !normalizedUntypedErrorExistentialSpellings.contains(typeName), !isNeverSpelling(type) else {
+        return nil
+    }
+    return type
+}
+
+private func isNeverSpelling(_ type: TypeSyntax) -> Bool {
+    ["Never", "Swift.Never"].contains(normalizedTypeSpelling(type))
+}
+
 private func normalizedTypeSpelling(_ type: TypeSyntax) -> String {
     removingWhitespace(type.trimmedDescription)
 }
@@ -303,7 +310,7 @@ private func removingWhitespace(_ string: String) -> String {
     string.filter { !$0.isWhitespace }
 }
 
-private func throwsUnimplementedErrorDirectly(_ property: ClosureProperty) -> Bool {
+private func throwsUnimplementedErrorDirectly(_ property: Plugin.Witness.Closure) -> Bool {
     guard property.isThrowing else { return false }
     guard let throwsType = property.throwsType else { return true }
     let typeName = normalizedTypeSpelling(throwsType)
@@ -311,7 +318,7 @@ private func throwsUnimplementedErrorDirectly(_ property: ClosureProperty) -> Bo
         || normalizedUntypedErrorExistentialSpellings.contains(typeName)
 }
 
-private func throwsUnimplementedErrorViaLeaf(_ property: ClosureProperty) -> Bool {
+private func throwsUnimplementedErrorViaLeaf(_ property: Plugin.Witness.Closure) -> Bool {
     guard property.isThrowing, let throwsType = property.throwsType else { return false }
     let typeName = normalizedTypeSpelling(throwsType)
     return typeName != "Witness.Unimplemented.Error"
@@ -319,14 +326,14 @@ private func throwsUnimplementedErrorViaLeaf(_ property: ClosureProperty) -> Boo
         && !normalizedUntypedErrorExistentialSpellings.contains(typeName)
 }
 
-private func needsUnimplementedLocation(_ property: ClosureProperty) -> Bool {
+private func needsUnimplementedLocation(_ property: Plugin.Witness.Closure) -> Bool {
     throwsUnimplementedErrorDirectly(property) || throwsUnimplementedErrorViaLeaf(property)
 }
 
 private func generateUnimplementedMember(
     structName: String,
-    closureProperties: [ClosureProperty],
-    nonClosureProperties: [NonClosureProperty],
+    closureProperties: [Plugin.Witness.Closure],
+    nonClosureProperties: [Plugin.Witness.Stored],
     isPublic: Bool,
     inlinable: Bool = true
 ) -> DeclSyntax {
@@ -374,8 +381,8 @@ private func generateUnimplementedMember(
 
 private func generateMockMember(
     structName: String,
-    closureProperties: [ClosureProperty],
-    nonClosureProperties: [NonClosureProperty],
+    closureProperties: [Plugin.Witness.Closure],
+    nonClosureProperties: [Plugin.Witness.Stored],
     isPublic: Bool,
     inlinable: Bool = true
 ) -> DeclSyntax {
@@ -411,7 +418,7 @@ private func generateMockMember(
 }
 
 private func joinInitArguments(
-    nonClosureProperties: [NonClosureProperty],
+    nonClosureProperties: [Plugin.Witness.Stored],
     closureInits: String
 ) -> String {
     let nonClosureInits = nonClosureProperties.map { "\($0.name): \($0.name)" }
@@ -423,7 +430,7 @@ private func joinInitArguments(
 
 private func generateConstantMember(
     structName: String,
-    property: ClosureProperty,
+    property: Plugin.Witness.Closure,
     isPublic: Bool,
     inlinable: Bool = true
 ) -> DeclSyntax {
@@ -443,7 +450,7 @@ private func generateConstantMember(
         """
 }
 
-private func generateMockParameter(for property: ClosureProperty) -> String {
+private func generateMockParameter(for property: Plugin.Witness.Closure) -> String {
     let returnType = property.returnType.trimmedDescription
 
     guard property.returnsVoid else {
@@ -452,7 +459,7 @@ private func generateMockParameter(for property: ClosureProperty) -> String {
     return "\(property.methodName): Swift.Void = ()"
 }
 
-private func generateMockClosure(for property: ClosureProperty, isPublic: Bool) -> String {
+private func generateMockClosure(for property: Plugin.Witness.Closure, isPublic: Bool) -> String {
     let initLabel = property.initLabel(isPublic: isPublic)
     if property.isOptional { return "\(initLabel): nil" }
     let returnType = property.returnType.trimmedDescription
@@ -461,178 +468,6 @@ private func generateMockClosure(for property: ClosureProperty, isPublic: Bool) 
 
     let body = property.returnsVoid ? "" : " \(property.methodName) "
     return "\(initLabel): { \(closureParams) \(throwsAnnotation)-> \(returnType) in\(body)}"
-}
-
-struct ClosureProperty {
-    let name: String
-    let functionType: FunctionTypeSyntax
-    let parameters: [ClosureParameter]
-    let hasLabels: Bool
-    let isAsync: Bool
-    let isThrowing: Bool
-
-    let throwsType: TypeSyntax?
-    let returnType: TypeSyntax
-
-    let originalType: TypeSyntax
-
-    let isOptional: Bool
-}
-
-extension ClosureProperty {
-
-    var isConcurrent: Bool {
-        guard let attributed = originalType.as(AttributedTypeSyntax.self) else { return false }
-        return attributed.attributes.contains { attr in
-            attr.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "concurrent"
-        }
-    }
-
-    var needsNonsendingAnnotation: Bool {
-        guard isAsync else { return false }
-        guard let attributed = originalType.as(AttributedTypeSyntax.self) else { return false }
-        return attributed.attributes.contains { attr in
-            attr.trimmedDescription.hasPrefix("nonisolated")
-        }
-    }
-
-    var methodName: String { name }
-
-    var throwsAnnotation: String {
-        if let throwsType {
-            return "throws(\(throwsType.trimmedDescription)) "
-        } else if isThrowing {
-            return "throws "
-        } else {
-            return ""
-        }
-    }
-
-    var derivedFailureType: String {
-        if let throwsType {
-            return throwsType.trimmedDescription
-        }
-        return isThrowing ? "any Swift.Error" : "Never"
-    }
-
-    var observeDoClause: String {
-        if let throwsType {
-            return "do throws(\(throwsType.trimmedDescription)) "
-        }
-        return "do "
-    }
-
-    var returnsVoid: Bool {
-        let rt = returnType.trimmedDescription
-        return rt == "Void" || rt == "()"
-    }
-
-    func initLabel(isPublic: Bool) -> String { name }
-
-    var effectSpecifiers: String {
-        var specs: [String] = []
-        if isAsync { specs.append("async") }
-        if isThrowing {
-            if let throwsType {
-                specs.append("throws(\(throwsType.trimmedDescription))")
-            } else {
-                specs.append("throws")
-            }
-        }
-        return specs.isEmpty ? "" : " " + specs.joined(separator: " ")
-    }
-
-    var awaitPrefix: String {
-        isAsync ? "await " : ""
-    }
-
-    var tryPrefix: String {
-        isThrowing ? "try " : ""
-    }
-
-    var returnClause: String {
-        returnsVoid ? "" : " -> \(returnType)"
-    }
-
-    func closureParameterList(named: Bool) -> String {
-        if parameters.isEmpty { return "()" }
-        if !named {
-            let underscores = parameters.map { _ in "_" }.joined(separator: ", ")
-            return "(\(underscores))"
-        }
-        let parts = parameters.enumerated().map { index, param in
-            let n = param.label ?? "p\(index)"
-            if param.isInout {
-                return "\(n): inout \(param.baseType)"
-            } else if let ownership = param.ownership {
-                return "\(n): \(ownership) \(param.baseType)"
-            }
-            return n
-        }
-        return "(\(parts.joined(separator: ", ")))"
-    }
-
-    var callArgumentList: String {
-        parameters.enumerated().map { index, param in
-            let n = param.label ?? "p\(index)"
-            if param.isInout { return "&\(n)" }
-            if param.ownership == .consuming { return "consume \(n)" }
-            return n
-        }.joined(separator: ", ")
-    }
-
-    var methodParameterList: String {
-        parameters.enumerated().map { index, param in
-            let label = param.label ?? "_"
-            let internalName = "p\(index)"
-            return "\(label) \(internalName): \(param.type)"
-        }.joined(separator: ", ")
-    }
-
-    var positionalCallArguments: String {
-        parameters.enumerated().map { index, param in
-            let prefix = param.isInout ? "&" : ""
-            return "\(prefix)p\(index)"
-        }.joined(separator: ", ")
-    }
-}
-
-struct ClosureParameter {
-    let label: String?
-    let internalName: String
-    let type: TypeSyntax
-    let isInout: Bool
-
-    let ownership: Keyword?
-}
-
-extension ClosureParameter {
-
-    var hasOwnershipAnnotation: Bool {
-        isInout || ownership != nil
-    }
-
-    var baseType: TypeSyntax {
-        var result = type
-        if hasOwnershipAnnotation,
-            let attributed = result.as(AttributedTypeSyntax.self)
-        {
-            result = attributed.baseType
-        }
-        if let attributed = result.as(AttributedTypeSyntax.self) {
-            let filtered = attributed.attributes.filter { attr in
-                guard case .attribute(let a) = attr else { return true }
-                return a.attributeName.trimmedDescription != "escaping"
-            }
-            if filtered.isEmpty && attributed.specifiers.isEmpty {
-                return attributed.baseType.trimmed
-            }
-            var cleaned = attributed
-            cleaned.attributes = filtered
-            return TypeSyntax(cleaned).trimmed
-        }
-        return result.trimmed
-    }
 }
 
 private func hasRestrictedAccess(_ modifiers: DeclModifierListSyntax) -> Bool {
@@ -652,8 +487,8 @@ private func canInline(from structDecl: StructDeclSyntax) -> Bool {
     }
 }
 
-private func extractClosureProperties(from structDecl: StructDeclSyntax) -> [ClosureProperty] {
-    var properties: [ClosureProperty] = []
+private func extractClosureProperties(from structDecl: StructDeclSyntax) -> [Plugin.Witness.Closure] {
+    var properties: [Plugin.Witness.Closure] = []
 
     for member in structDecl.memberBlock.members {
         guard let varDecl = member.decl.as(VariableDeclSyntax.self),
@@ -670,16 +505,18 @@ private func extractClosureProperties(from structDecl: StructDeclSyntax) -> [Clo
         let parameters = extractParameters(from: functionType)
         let hasLabels = parameters.contains { $0.label != nil }
 
-        let throwsType: TypeSyntax? = functionType.effectSpecifiers?.throwsClause?.type
+        let writtenThrowsType = functionType.effectSpecifiers?.throwsClause?.type
+        let throwsNever = writtenThrowsType.map(isNeverSpelling) ?? false
+        let throwsType = writtenThrowsType.flatMap(typedThrowsType)
 
         properties.append(
-            ClosureProperty(
+            Plugin.Witness.Closure(
                 name: identifier.identifier.text,
                 functionType: functionType,
                 parameters: parameters,
                 hasLabels: hasLabels,
                 isAsync: functionType.effectSpecifiers?.asyncSpecifier != nil,
-                isThrowing: functionType.effectSpecifiers?.throwsClause != nil,
+                isThrowing: functionType.effectSpecifiers?.throwsClause != nil && !throwsNever,
                 throwsType: throwsType,
                 returnType: functionType.returnClause.type,
                 originalType: typeAnnotation.type,
@@ -715,8 +552,8 @@ private func extractFunctionType(from type: TypeSyntax) -> FunctionTypeSyntax? {
     return nil
 }
 
-private func extractParameters(from functionType: FunctionTypeSyntax) -> [ClosureParameter] {
-    var parameters: [ClosureParameter] = []
+private func extractParameters(from functionType: FunctionTypeSyntax) -> [Plugin.Witness.Closure.Parameter] {
+    var parameters: [Plugin.Witness.Closure.Parameter] = []
 
     for (index, param) in functionType.parameters.enumerated() {
         let label: String? = {
@@ -754,7 +591,7 @@ private func extractParameters(from functionType: FunctionTypeSyntax) -> [Closur
         }
 
         parameters.append(
-            ClosureParameter(
+            Plugin.Witness.Closure.Parameter(
                 label: label,
                 internalName: internalName,
                 type: param.type,
@@ -768,8 +605,8 @@ private func extractParameters(from functionType: FunctionTypeSyntax) -> [Closur
 }
 
 private func generatePublicInit(
-    closureProperties: [ClosureProperty],
-    nonClosureProperties: [NonClosureProperty],
+    closureProperties: [Plugin.Witness.Closure],
+    nonClosureProperties: [Plugin.Witness.Stored],
     isPublic: Bool
 ) -> DeclSyntax {
     var initParameters: [String] = []
@@ -808,7 +645,7 @@ private func generatePublicInit(
         """
 }
 
-private func generateMethod(for property: ClosureProperty, inlinable: Bool = true) -> DeclSyntax? {
+private func generateMethod(for property: Plugin.Witness.Closure, inlinable: Bool = true) -> DeclSyntax? {
     guard property.hasLabels, !property.isOptional else { return nil }
     let inlinableAttr = inlinable ? "@inlinable\n        " : ""
 
@@ -820,7 +657,7 @@ private func generateMethod(for property: ClosureProperty, inlinable: Bool = tru
 }
 
 private func generateCallAsFunction(
-    for property: ClosureProperty,
+    for property: Plugin.Witness.Closure,
     inlinable: Bool = true
 ) -> DeclSyntax {
     let inlinableAttr = inlinable ? "@inlinable\n        " : ""
@@ -847,7 +684,7 @@ private func generateMethodSignature(name: String, functionType: FunctionTypeSyn
 }
 
 private func generateCallsMembers(
-    for properties: [ClosureProperty],
+    for properties: [Plugin.Witness.Closure],
     isSendable: Bool
 ) -> [DeclSyntax] {
     let actionCases = generateCallsCases(for: properties)
@@ -909,7 +746,7 @@ private func generateCallsMembers(
     return [callsEnum, resultDecl, outcomeDecl]
 }
 
-private func generateCallsCases(for properties: [ClosureProperty]) -> String {
+private func generateCallsCases(for properties: [Plugin.Witness.Closure]) -> String {
     properties.map { property in
         let copyableParams = property.parameters.filter { !$0.hasOwnershipAnnotation }
         if copyableParams.isEmpty {
@@ -931,7 +768,7 @@ private func caseEnumCaseName(for methodName: String) -> String {
     reservedCaseEnumMemberNames.contains(methodName) ? "\(methodName)_" : methodName
 }
 
-private func generateCaseEnum(for properties: [ClosureProperty]) -> String {
+private func generateCaseEnum(for properties: [Plugin.Witness.Closure]) -> String {
     let caseCount = properties.count
     let caseCases = properties.map { "case \(caseEnumCaseName(for: $0.methodName))" }.joined(
         separator: "\n                "
@@ -949,7 +786,7 @@ private func generateCaseEnum(for properties: [ClosureProperty]) -> String {
         }.joined(separator: "\n                    ")
         initCases =
             explicit
-            + "\n                    default: self = .\(caseEnumCaseName(for: properties[properties.count - 1].methodName))"
+            + "\n                    default: self = .\(caseEnumCaseName(for: (properties.last?.methodName ?? "")))"
     }
 
     return """
@@ -976,7 +813,7 @@ private func generateCaseEnum(for properties: [ClosureProperty]) -> String {
         """
 }
 
-private func generateCallsCaseProperty(for properties: [ClosureProperty]) -> String {
+private func generateCallsCaseProperty(for properties: [Plugin.Witness.Closure]) -> String {
     let cases = properties.map {
         "case .\($0.methodName): .\(caseEnumCaseName(for: $0.methodName))"
     }
@@ -991,7 +828,7 @@ private func generateCallsCaseProperty(for properties: [ClosureProperty]) -> Str
         """
 }
 
-private func generateResultEnum(for properties: [ClosureProperty]) -> String {
+private func generateResultEnum(for properties: [Plugin.Witness.Closure]) -> String {
     let cases = properties.map { property in
         generateTypedResultCase(for: property)
     }.joined(separator: "\n                ")
@@ -1002,22 +839,22 @@ private func generateResultEnum(for properties: [ClosureProperty]) -> String {
         """
 }
 
-private func generateTypedResultCase(for property: ClosureProperty) -> String {
+private func generateTypedResultCase(for property: Plugin.Witness.Closure) -> String {
     let returnType = property.returnType.trimmedDescription
     let errorType = property.derivedFailureType
     return
         "case \(property.methodName)(Swift.Result<\(returnType), \(errorType)>)"
 }
 
-private func generatePrismProperties(for properties: [ClosureProperty]) -> String {
+private func generatePrismProperties(for properties: [Plugin.Witness.Closure]) -> String {
     properties.map { property in
         generatePrismProperty(for: property)
     }.joined(separator: "\n\n                ")
 }
 
-private func generatePrismProperty(for property: ClosureProperty) -> String {
+private func generatePrismProperty(for property: Plugin.Witness.Closure) -> String {
     let copyableParams = property.parameters.filter { !$0.hasOwnershipAnnotation }
-    let prismCase = PrismCase(
+    let prismCase = Plugin.Witness.Prism(
         caseName: property.methodName,
         rootTypeName: "Calls",
         parameters: copyableParams.map { ($0.label, $0.baseType.trimmedDescription) }
@@ -1025,13 +862,8 @@ private func generatePrismProperty(for property: ClosureProperty) -> String {
     return generatePrism(for: prismCase)
 }
 
-struct NonClosureProperty {
-    let name: String
-    let type: String
-}
-
-private func extractNonClosureProperties(from structDecl: StructDeclSyntax) -> [NonClosureProperty] {
-    var properties: [NonClosureProperty] = []
+private func extractNonClosureProperties(from structDecl: StructDeclSyntax) -> [Plugin.Witness.Stored] {
+    var properties: [Plugin.Witness.Stored] = []
     for member in structDecl.memberBlock.members {
         guard let varDecl = member.decl.as(VariableDeclSyntax.self),
             let binding = varDecl.bindings.first,
@@ -1043,7 +875,7 @@ private func extractNonClosureProperties(from structDecl: StructDeclSyntax) -> [
             continue
         }
         properties.append(
-            NonClosureProperty(
+            Plugin.Witness.Stored(
                 name: identifier.identifier.text,
                 type: typeAnnotation.type.trimmedDescription
             )
@@ -1053,7 +885,7 @@ private func extractNonClosureProperties(from structDecl: StructDeclSyntax) -> [
 }
 
 private func generateUnimplementedClosure(
-    for property: ClosureProperty,
+    for property: Plugin.Witness.Closure,
     structName: String,
     isPublic: Bool
 ) -> String {
@@ -1136,7 +968,7 @@ private func generateUnimplementedClosure(
     }
 }
 
-private func buildOperationSignature(for property: ClosureProperty) -> String {
+private func buildOperationSignature(for property: Plugin.Witness.Closure) -> String {
     if property.parameters.isEmpty {
         return "\(property.methodName)()"
     }
@@ -1150,8 +982,8 @@ private func buildOperationSignature(for property: ClosureProperty) -> String {
 }
 
 private func generateObserveStruct(
-    for properties: [ClosureProperty],
-    nonClosureProperties: [NonClosureProperty],
+    for properties: [Plugin.Witness.Closure],
+    nonClosureProperties: [Plugin.Witness.Stored],
     structName: String,
     isPublic: Bool,
     inlinable: Bool = true,
@@ -1234,7 +1066,7 @@ private enum ObserveVariant {
 }
 
 private func generateObserveClosure(
-    for property: ClosureProperty,
+    for property: Plugin.Witness.Closure,
     variant: ObserveVariant,
     isPublic: Bool
 ) -> String {
@@ -1250,15 +1082,15 @@ private func generateObserveClosure(
             let optionalWrapped = property.originalType.as(OptionalTypeSyntax.self)?.wrappedType
         {
 
-            let innerType: TypeSyntax
-            if let tuple = optionalWrapped.as(TupleTypeSyntax.self),
-                tuple.elements.count == 1,
-                let single = tuple.elements.first
-            {
-                innerType = single.type
-            } else {
-                innerType = optionalWrapped
-            }
+            let innerType: TypeSyntax =
+                if let tuple = optionalWrapped.as(TupleTypeSyntax.self),
+                    tuple.elements.count == 1,
+                    let single = tuple.elements.first
+                {
+                    single.type
+                } else {
+                    optionalWrapped
+                }
             if let attributed = innerType.as(AttributedTypeSyntax.self),
                 !attributed.attributes.contains(where: {
                     $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "concurrent"
@@ -1306,7 +1138,7 @@ private func generateObserveClosure(
 }
 
 private func generateObserveBody(
-    for property: ClosureProperty,
+    for property: Plugin.Witness.Closure,
     variant: ObserveVariant,
     callExpression: String
 ) -> String {
@@ -1349,9 +1181,9 @@ private func generateObserveBody(
             variant == .both
             ? "\(beforeCall)(action)\n                        "
             : ""
-        let successBody: String
-        if hasReturn {
-            successBody = """
+        let successBody: String =
+            if hasReturn {
+                """
                 let __outcome = \(outcomeExpr(witnessResult: "\(witnessResultType).success(result)"))
                                     \(afterCall)(__outcome)
                                     let __result = __outcome.__consumeResult()
@@ -1360,12 +1192,12 @@ private func generateObserveBody(
                                     default: fatalError("unreachable")
                                     }
                 """
-        } else {
-            successBody = """
+            } else {
+                """
                 let __outcome = \(outcomeExpr(witnessResult: "\(witnessResultType).success(())"))
                                     \(afterCall)(__outcome)
                 """
-        }
+            }
         return """
                             let action: Calls = \(actionConstruction)
                             \(beforeLine)\(property.observeDoClause){
@@ -1383,9 +1215,9 @@ private func generateObserveBody(
             variant == .both
             ? "\(beforeCall)(action)\n                        "
             : ""
-        let resultBody: String
-        if hasReturn {
-            resultBody = """
+        let resultBody: String =
+            if hasReturn {
+                """
                 let __outcome = \(outcomeExpr(witnessResult: "\(witnessResultType).success(result)"))
                             \(afterCall)(__outcome)
                             let __result = __outcome.__consumeResult()
@@ -1394,12 +1226,12 @@ private func generateObserveBody(
                             default: fatalError("unreachable")
                             }
                 """
-        } else {
-            resultBody = """
+            } else {
+                """
                 let __outcome = \(outcomeExpr(witnessResult: "\(witnessResultType).success(())"))
                             \(afterCall)(__outcome)
                 """
-        }
+            }
         return """
                             let action: Calls = \(actionConstruction)
                             \(beforeLine)\(hasReturn ? "let result = " : "")\(property.awaitPrefix)\(callExpression)
@@ -1408,7 +1240,7 @@ private func generateObserveBody(
     }
 }
 
-private func formatCallsConstruction(for property: ClosureProperty) -> String {
+private func formatCallsConstruction(for property: Plugin.Witness.Closure) -> String {
     let copyableParams = property.parameters.filter { !$0.hasOwnershipAnnotation }
     if copyableParams.isEmpty {
         return ".\(property.methodName)"
@@ -1421,31 +1253,4 @@ private func formatCallsConstruction(for property: ClosureProperty) -> String {
         return "\(label): \(name)"
     }.joined(separator: ", ")
     return ".\(property.methodName)(\(args))"
-}
-
-enum WitnessDiagnostic: String, DiagnosticMessage {
-    case requiresStructOrEnum
-    case noClosureProperties
-    case noEnumCases
-}
-
-extension WitnessDiagnostic {
-    var message: String {
-        switch self {
-        case .requiresStructOrEnum:
-            return "@Witness can only be applied to structs or enums"
-
-        case .noClosureProperties:
-            return "@Witness requires at least one closure property"
-
-        case .noEnumCases:
-            return "@Witness requires at least one enum case"
-        }
-    }
-
-    var diagnosticID: MessageID {
-        MessageID(domain: "WitnessMacro", id: rawValue)
-    }
-
-    var severity: DiagnosticSeverity { .error }
 }

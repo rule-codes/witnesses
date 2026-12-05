@@ -2,11 +2,11 @@ import SwiftCompilerPlugin
 import SwiftSyntaxMacros
 
 @main
-struct WitnessesMacrosPlugin: CompilerPlugin {
+struct Plugin: CompilerPlugin {
 
     let providingMacros: [any Macro.Type] = [
-        WitnessMacro.self,
-        WitnessScopeMacro.self,
-        WitnessAccessorsMacro.self,
+        Plugin.Witness.self,
+        Plugin.Scope.self,
+        Plugin.Accessors.self,
     ]
 }

@@ -5,22 +5,20 @@ import Testing
 
 @testable import Witnesses
 
-enum `Witness.Unimplemented Tests` {}
-
-extension `Witness.Unimplemented Tests` {
+extension Witness.Unimplemented {
     @Suite
     struct Test {
         @Suite struct Unit {}
-        @Suite struct EdgeCase {}
+        @Suite struct `Edge Case` {}
         @Suite struct Integration {}
         @Suite(.serialized) struct Performance {}
     }
 }
 
-extension `Witness.Unimplemented Tests`.Test.Unit {
+extension Witness.Unimplemented.Test.Unit {
     @Test
     func `Macro-generated unimplemented throws on invocation`() async throws {
-        let api = TestAPI.unimplemented()
+        let api = Fixture.API.unimplemented()
 
         await #expect(throws: Witness.Unimplemented.Error.self) {
             _ = try await api.fetch(id: 1)
@@ -33,20 +31,20 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
 
     @Test
     func `Macro-generated unimplemented error contains correct info`() async throws {
-        let api = TestAPI.unimplemented()
+        let api = Fixture.API.unimplemented()
 
         do throws(Witness.Unimplemented.Error) {
             _ = try await api.fetch(id: 1)
             Issue.record("Expected error to be thrown")
         } catch {
-            #expect(error.witness == "TestAPI")
+            #expect(error.witness == "API")
             #expect(error.operation == "fetch(id:)")
         }
     }
 
     @Test
     func `Unimplemented witness can be partially overridden`() async throws {
-        var api = TestAPI.unimplemented()
+        var api = Fixture.API.unimplemented()
 
         api.fetch = { id in "Mocked result for \(id)" }
 
@@ -59,11 +57,11 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
     }
 }
 
-extension `Witness.Unimplemented Tests`.Test.EdgeCase {
+extension Witness.Unimplemented.Test.`Edge Case` {
     @Test
     func `Multiple unimplemented calls have independent locations`() async throws {
-        let api1 = TestAPI.unimplemented()
-        let api2 = TestAPI.unimplemented()
+        let api1 = Fixture.API.unimplemented()
+        let api2 = Fixture.API.unimplemented()
 
         do throws(Witness.Unimplemented.Error) {
             _ = try await api1.fetch(id: 1)
@@ -83,7 +81,7 @@ extension `Witness.Unimplemented Tests`.Test.EdgeCase {
 
     @Test
     func `Override then call non-overridden operation`() async throws {
-        var api = TestAPI.unimplemented()
+        var api = Fixture.API.unimplemented()
         api.fetch = { _ in "overridden" }
 
         let result = try await api.fetch(id: 1)
@@ -95,44 +93,44 @@ extension `Witness.Unimplemented Tests`.Test.EdgeCase {
     }
 }
 
-extension `Witness.Unimplemented Tests`.Test.Unit {
+extension Witness.Unimplemented.Test.Unit {
     @Test
     func `Noncopyable driver unimplemented throws for throwing closures`() throws {
-        let driver = NoncopyableDriverAPI.unimplemented()
+        let driver = Fixture.Poller.unimplemented()
 
         #expect(throws: Witness.Unimplemented.Error.self) {
             _ = try driver.create()
         }
         #expect(throws: Witness.Unimplemented.Error.self) {
-            _ = try driver.register(NoncopyableHandle(fd: 1), 42)
+            _ = try driver.register(Fixture.Descriptor(fd: 1), 42)
         }
     }
 
     @Test
     func `Noncopyable driver Calls omits owned params`() {
 
-        let action = NoncopyableDriverAPI.Calls.register(42)
+        let action = Fixture.Poller.Calls.register(42)
         if case .register(let descriptor) = action {
             #expect(descriptor == 42)
         } else {
             Issue.record("Expected .register")
         }
 
-        let closeCalls = NoncopyableDriverAPI.Calls.close
+        let closeCalls = Fixture.Poller.Calls.close
         #expect(closeCalls.case == .close)
 
-        let pollCalls = NoncopyableDriverAPI.Calls.poll
+        let pollCalls = Fixture.Poller.Calls.poll
         #expect(pollCalls.case == .poll)
 
-        let createCalls = NoncopyableDriverAPI.Calls.create
+        let createCalls = Fixture.Poller.Calls.create
         #expect(createCalls.case == .create)
     }
 
     @Test
     func `Noncopyable driver Result carries actual return types`() throws {
-        let handle = NoncopyableHandle(fd: 42)
-        let result = NoncopyableDriverAPI.Result.create(
-            Swift.Result<NoncopyableHandle, Witness.Unimplemented.Error>
+        let handle = Fixture.Descriptor(fd: 42)
+        let result = Fixture.Poller.Result.create(
+            Swift.Result<Fixture.Descriptor, Witness.Unimplemented.Error>
                 .success(handle)
         )
         switch consume result {
@@ -144,13 +142,12 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
         }
     }
 
-    @_optimize(none)
     @Test
     func `Noncopyable driver Observe after works with borrowing`() throws {
         let log = Synchronization.Mutex<[String]>([])
 
-        let base = NoncopyableDriverAPI(
-            create: { NoncopyableHandle(fd: 55) },
+        let base = Fixture.Poller(
+            create: { Fixture.Descriptor(fd: 55) },
             register: { _, descriptor in Int(descriptor) },
             poll: { handle, buffer in
                 buffer.append(handle.fd)
@@ -185,8 +182,8 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
     func `Noncopyable driver Observe forwards ownership correctly`() throws {
         let log = Synchronization.Mutex<[String]>([])
 
-        let base = NoncopyableDriverAPI(
-            create: { NoncopyableHandle(fd: 100) },
+        let base = Fixture.Poller(
+            create: { Fixture.Descriptor(fd: 100) },
             register: { _, descriptor in
                 return Int(descriptor)
             },
@@ -221,10 +218,10 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
     }
 }
 
-extension `Witness.Unimplemented Tests`.Test.Unit {
+extension Witness.Unimplemented.Test.Unit {
     @Test
     func `Optional closure unimplemented produces nil`() {
-        let api = OptionalCallbackAPI.unimplemented()
+        let api = Fixture.Callback.unimplemented()
         #expect(api.onClose == nil)
 
         #expect(throws: Witness.Unimplemented.Error.self) {
@@ -235,7 +232,7 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
     @Test
     func `Optional closure can be set on unimplemented instance`() {
         let called = Synchronization.Mutex(false)
-        var api = OptionalCallbackAPI.unimplemented()
+        var api = Fixture.Callback.unimplemented()
         api.onClose = { called.withLock { $0 = true } }
         api.onClose?()
         #expect(called.withLock { $0 })
@@ -243,7 +240,7 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
 
     @Test
     func `Optional closure init defaults to nil`() {
-        let api = OptionalCallbackAPI(
+        let api = Fixture.Callback(
             onEvent: { _ in }
         )
         #expect(api.onClose == nil)
@@ -252,7 +249,7 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
     @Test
     func `Optional closure observe before passes nil through`() throws(Witness.Unimplemented.Error) {
         let log = Synchronization.Mutex<[String]>([])
-        let base = OptionalCallbackAPI(
+        let base = Fixture.Callback(
             onEvent: { _ in },
             onClose: nil
         )
@@ -271,7 +268,7 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
     func `Optional closure observe wraps non-nil closure`() {
         let log = Synchronization.Mutex<[String]>([])
         let closeCalled = Synchronization.Mutex(false)
-        let base = OptionalCallbackAPI(
+        let base = Fixture.Callback(
             onEvent: { _ in },
             onClose: { closeCalled.withLock { $0 = true } }
         )
@@ -289,7 +286,7 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
     func `Optional closure observe after wraps non-nil closure`() {
         let log = Synchronization.Mutex<[String]>([])
         let closeCalled = Synchronization.Mutex(false)
-        let base = OptionalCallbackAPI(
+        let base = Fixture.Callback(
             onEvent: { _ in },
             onClose: { closeCalled.withLock { $0 = true } }
         )
@@ -303,11 +300,11 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
     }
 }
 
-extension `Witness.Unimplemented Tests`.Test.Unit {
+extension Witness.Unimplemented.Test.Unit {
     @Test
     func `Restricted access struct compiles and works`() {
 
-        let api = RestrictedAccessAPI.unimplemented()
+        let api = Fixture.Restricted.unimplemented()
 
         #expect(throws: Witness.Unimplemented.Error.self) {
             try api.open()
@@ -315,10 +312,10 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
     }
 }
 
-extension `Witness.Unimplemented Tests`.Test.Unit {
+extension Witness.Unimplemented.Test.Unit {
     @Test
     func `Nonsending witness unimplemented compiles and throws`() async throws {
-        let api = NonsendingAPI.unimplemented()
+        let api = Fixture.Nonsending.unimplemented()
 
         await #expect(throws: Witness.Unimplemented.Error.self) {
             _ = try await api.run(id: 1)
@@ -331,7 +328,7 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
 
     @Test
     func `Nonsending witness direct construction and invocation`() async throws {
-        let api = NonsendingAPI(
+        let api = Fixture.Nonsending(
             run: { id in "result-\(id)" },
             shutdown: {},
             sync: { 42 }
@@ -347,7 +344,7 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
     @Test
     func `Nonsending witness observe before passes through nonsending closures`() async throws {
         let log = Synchronization.Mutex<[String]>([])
-        let base = NonsendingAPI(
+        let base = Fixture.Nonsending(
             run: { id in "result-\(id)" },
             shutdown: {},
             sync: { 42 }
@@ -365,7 +362,7 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
 
     @Test
     func `Optional nonsending closure unimplemented produces nil`() {
-        let api = OptionalNonsendingAPI.unimplemented()
+        let api = Fixture.Completion.unimplemented()
         #expect(api.onComplete == nil)
 
         #expect(throws: Witness.Unimplemented.Error.self) {
@@ -375,7 +372,7 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
 
     @Test
     func `Optional nonsending closure can be set and invoked`() async {
-        var api = OptionalNonsendingAPI.unimplemented()
+        var api = Fixture.Completion.unimplemented()
         let called = Synchronization.Mutex(false)
         api.onComplete = { called.withLock { $0 = true } }
         await api.onComplete?()
@@ -386,7 +383,7 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
     func `Optional nonsending observe passes through`() async throws(Witness.Unimplemented.Error) {
         let log = Synchronization.Mutex<[String]>([])
         let completeCalled = Synchronization.Mutex(false)
-        let base = OptionalNonsendingAPI(
+        let base = Fixture.Completion(
             onEvent: { _ in },
             onComplete: { completeCalled.withLock { $0 = true } }
         )
@@ -403,11 +400,11 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
     }
 }
 
-extension `Witness.Unimplemented Tests`.Test.Unit {
+extension Witness.Unimplemented.Test.Unit {
     @Test
     func `Observe after receives outcome on success`() async throws {
         let log = Synchronization.Mutex<[String]>([])
-        let base = TestAPI(
+        let base = Fixture.API(
             fetch: { id in "result-\(id)" },
             update: { _, _ in }
         )
@@ -423,7 +420,7 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
     @Test
     func `Observe after receives outcome on failure`() async throws {
         let log = Synchronization.Mutex<[String]>([])
-        let base = TestAPI.unimplemented()
+        let base = Fixture.API.unimplemented()
         let observed = base.observe.after { outcome in
             log.withLock { $0.append("after:\(outcome.action.case)") }
         }
@@ -437,7 +434,7 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
     @Test
     func `Observe both receives before and after`() async throws {
         let log = Synchronization.Mutex<[String]>([])
-        let base = TestAPI(
+        let base = Fixture.API(
             fetch: { id in "result-\(id)" },
             update: { _, _ in }
         )
@@ -452,42 +449,42 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
     }
 }
 
-extension `Witness.Unimplemented Tests`.Test.Unit {
+extension Witness.Unimplemented.Test.Unit {
     @Test
-    func `ExistingInitAPI compiles and works with custom init`() throws {
-        let api = ExistingInitAPI(fetch: { id in "custom-\(id)" })
+    func `Fixture.Initialized compiles and works with custom init`() throws {
+        let api = Fixture.Initialized(fetch: { id in "custom-\(id)" })
         let result = try api.fetch(id: 1)
         #expect(result == "custom-1")
     }
 
     @Test
-    func `ExistingInitAPI unimplemented works`() {
-        let api = ExistingInitAPI.unimplemented()
+    func `Fixture.Initialized unimplemented works`() {
+        let api = Fixture.Initialized.unimplemented()
         #expect(throws: Witness.Unimplemented.Error.self) {
             _ = try api.fetch(id: 1)
         }
     }
 }
 
-extension `Witness.Unimplemented Tests`.Test.Unit {
+extension Witness.Unimplemented.Test.Unit {
     @Test
     func `Generated convenience method preserves typed throws`() async {
-        let api = TestAPI.unimplemented()
+        let api = Fixture.API.unimplemented()
 
         do throws(Witness.Unimplemented.Error) {
             _ = try await api.fetch(id: 1)
         } catch {
 
             let _: Witness.Unimplemented.Error = error
-            #expect(error.witness == "TestAPI")
+            #expect(error.witness == "API")
         }
     }
 }
 
-extension `Witness.Unimplemented Tests`.Test.Unit {
+extension Witness.Unimplemented.Test.Unit {
     @Test
     func `Untyped throwing operation throws Witness Unimplemented Error`() {
-        let api = UnimplementedThrowsMatrixAPI.unimplemented()
+        let api = Fixture.Unimplemented.unimplemented()
 
         #expect(throws: Witness.Unimplemented.Error.self) {
             _ = try api.untyped()
@@ -496,9 +493,9 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
 
     @Test
     func `Leaf-typed throwing operation throws instead of crashing`() {
-        let api = UnimplementedThrowsMatrixAPI.unimplemented()
+        let api = Fixture.Unimplemented.unimplemented()
 
-        do throws(LeafOperationError) {
+        do throws(Fixture.Leaf) {
             _ = try api.leafTyped()
             Issue.record("Expected leafTyped to throw")
         } catch {
@@ -506,23 +503,21 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
                 Issue.record("Expected .notImplemented(_), got \(error)")
                 return
             }
-            #expect(inner.witness == "UnimplementedThrowsMatrixAPI")
+            #expect(inner.witness == "Unimplemented")
             #expect(inner.operation == "leafTyped()")
         }
     }
 
     @Test
     func `Unimplemented failure message names the operation for untyped and leaf-typed`() {
-        let api = UnimplementedThrowsMatrixAPI.unimplemented()
+        let api = Fixture.Unimplemented.unimplemented()
 
-        do {
+        let untypedError = #expect(throws: Witness.Unimplemented.Error.self) {
             _ = try api.untyped()
-            Issue.record("Expected untyped to throw")
-        } catch {
-            #expect(String(describing: error).contains("untyped()"))
         }
+        #expect(untypedError.map { String(describing: $0).contains("untyped()") } == true)
 
-        do throws(LeafOperationError) {
+        do throws(Fixture.Leaf) {
             _ = try api.leafTyped()
             Issue.record("Expected leafTyped to throw")
         } catch {
@@ -532,23 +527,23 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
 
     @Test
     func `Never-typed operation is overridable and never needs to throw`() {
-        var api = UnimplementedThrowsMatrixAPI.unimplemented()
+        var api = Fixture.Unimplemented.unimplemented()
         api.neverTyped = { 7 }
         #expect(api.neverTyped() == 7)
     }
 
     @Test
     func `Non-throwing operation is overridable`() {
-        var api = UnimplementedThrowsMatrixAPI.unimplemented()
+        var api = Fixture.Unimplemented.unimplemented()
         api.nonThrowing = { 42 }
         #expect(api.nonThrowing() == 42)
     }
 }
 
-extension `Witness.Unimplemented Tests`.Test.Unit {
+extension Witness.Unimplemented.Test.Unit {
     @Test
     func `Every untyped existential spelling throws Witness Unimplemented Error directly`() {
-        let api = UntypedExistentialSpellingAPI.unimplemented()
+        let api = Fixture.Existential.unimplemented()
 
         #expect(throws: Witness.Unimplemented.Error.self) {
             _ = try api.implicitUntyped()
@@ -568,12 +563,12 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
     }
 }
 
-extension `Witness.Unimplemented Tests`.Test.Unit {
+extension Witness.Unimplemented.Test.Unit {
     @Test
     func `Genuinely typed domain leaf error still routes through Representable`() {
-        let api = TypedLeafNearMissAPI.unimplemented()
+        let api = Fixture.Near.unimplemented()
 
-        do throws(LeafOperationError) {
+        do throws(Fixture.Leaf) {
             _ = try api.domainLeaf()
             Issue.record("Expected domainLeaf to throw")
         } catch {
@@ -581,16 +576,16 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
                 Issue.record("Expected .notImplemented(_), got \(error)")
                 return
             }
-            #expect(inner.witness == "TypedLeafNearMissAPI")
+            #expect(inner.witness == "Near")
             #expect(inner.operation == "domainLeaf()")
         }
     }
 
     @Test
     func `Genuinely typed lifecycle-composed leaf error still routes through Representable`() {
-        let api = TypedLeafNearMissAPI.unimplemented()
+        let api = Fixture.Near.unimplemented()
 
-        do throws(Either<Async.Lifecycle.Error, LeafOperationError>) {
+        do throws(Either<Async.Lifecycle.Error, Fixture.Leaf>) {
             _ = try api.lifecycleComposedLeaf()
             Issue.record("Expected lifecycleComposedLeaf to throw")
         } catch {
@@ -598,16 +593,16 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
                 Issue.record("Expected .right(.notImplemented(_)), got \(error)")
                 return
             }
-            #expect(inner.witness == "TypedLeafNearMissAPI")
+            #expect(inner.witness == "Near")
             #expect(inner.operation == "lifecycleComposedLeaf()")
         }
     }
 }
 
-extension `Witness.Unimplemented Tests`.Test.Unit {
+extension Witness.Unimplemented.Test.Unit {
     @Test
     func `Line-wrapped untyped existential throws Witness Unimplemented Error directly`() async {
-        let api = LineWrappedUntypedExistentialAPI.unimplemented()
+        let api = Fixture.Wrapped.unimplemented()
 
         await #expect(throws: Witness.Unimplemented.Error.self) {
             _ = try await api.create(0)
@@ -616,9 +611,9 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
 
     @Test
     func `Line-wrapped typed leaf error still routes through Representable`() async {
-        let api = LineWrappedTypedLeafNearMissAPI.unimplemented()
+        let api = Fixture.Typed.unimplemented()
 
-        do throws(LeafOperationError) {
+        do throws(Fixture.Leaf) {
             _ = try await api.create(0)
             Issue.record("Expected create to throw")
         } catch {
@@ -626,18 +621,18 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
                 Issue.record("Expected .notImplemented(_), got \(error)")
                 return
             }
-            #expect(inner.witness == "LineWrappedTypedLeafNearMissAPI")
+            #expect(inner.witness == "Typed")
             #expect(inner.operation == "create(request:)")
         }
     }
 }
 
-extension `Witness.Unimplemented Tests`.Test.Unit {
+extension Witness.Unimplemented.Test.Unit {
     @Test
     func `Lifecycle-composed operation throws right notImplemented instead of crashing`() {
-        let api = LifecycleComposedAPI.unimplemented()
+        let api = Fixture.Lifecycle.unimplemented()
 
-        do throws(Either<Async.Lifecycle.Error, LeafOperationError>) {
+        do throws(Either<Async.Lifecycle.Error, Fixture.Leaf>) {
             _ = try api.fetch()
             Issue.record("Expected fetch to throw")
         } catch {
@@ -645,34 +640,34 @@ extension `Witness.Unimplemented Tests`.Test.Unit {
                 Issue.record("Expected .right(.notImplemented(_)), got \(error)")
                 return
             }
-            #expect(inner.witness == "LifecycleComposedAPI")
+            #expect(inner.witness == "Lifecycle")
             #expect(inner.operation == "fetch()")
         }
     }
 }
 
-extension `Witness.Unimplemented Tests`.Test.Unit {
+extension Witness.Unimplemented.Test.Unit {
     @Test
     func `Nested witness struct compiles and works`() throws {
-        let client = APINamespace.Client.unimplemented()
+        let client = Fixture.Namespace.Client.unimplemented()
         #expect(throws: Witness.Unimplemented.Error.self) {
             _ = try client.fetch(id: 1)
         }
 
-        let observed = APINamespace.Client(fetch: { id in "nested-\(id)" })
+        let observed = Fixture.Namespace.Client(fetch: { id in "nested-\(id)" })
             .observe.before { _ in }
         let result = try observed.fetch(id: 1)
         #expect(result == "nested-1")
     }
 }
 
-extension `Witness.Unimplemented Tests`.Test.Integration {
+extension Witness.Unimplemented.Test.Integration {
     @Test
     func `Unimplemented in context scope`() async throws {
         await Witness.Context.with { values in
-            values[TestAPI.self] = .unimplemented()
+            values[Fixture.API.self] = .unimplemented()
         } operation: {
-            let api = Witness.Context.current[TestAPI.self]
+            let api = Witness.Context.current[Fixture.API.self]
             await #expect(throws: Witness.Unimplemented.Error.self) {
                 _ = try await api.fetch(id: 1)
             }
@@ -681,13 +676,13 @@ extension `Witness.Unimplemented Tests`.Test.Integration {
 
     @Test
     func `Partially overridden unimplemented in context`() async throws {
-        var unimpl = TestAPI.unimplemented()
+        var unimpl = Fixture.API.unimplemented()
         unimpl.fetch = { id in "Context mocked \(id)" }
 
         try await Witness.Context.with { values in
-            values[TestAPI.self] = unimpl
+            values[Fixture.API.self] = unimpl
         } operation: {
-            let api = Witness.Context.current[TestAPI.self]
+            let api = Witness.Context.current[Fixture.API.self]
 
             let result = try await api.fetch(id: 5)
             #expect(result == "Context mocked 5")

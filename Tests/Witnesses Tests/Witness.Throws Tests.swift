@@ -3,28 +3,28 @@ import Testing
 
 @testable import Witnesses
 
-extension `Witness Tests`.Test.Unit {
+extension Witness.Test.Unit {
     @Test
     func `Untyped throws derives any Error failure type`() throws {
-        let error: any Swift.Error = CustomError.failed
+        let error: any Swift.Error = Fixture.Failure.failed
 
-        let syncResult = ThrowsMatrixAPI.Result.bareSync(
+        let syncResult = Fixture.Throwing.Result.bareSync(
             Swift.Result<Int, any Swift.Error>.failure(error)
         )
         switch consume syncResult {
         case .bareSync(.failure(let captured)):
-            #expect((captured as? CustomError) == .failed)
+            #expect((captured as? Fixture.Failure) == .failed)
 
         default:
             Issue.record("Expected .bareSync(.failure)")
         }
 
-        let asyncResult = ThrowsMatrixAPI.Result.bareAsync(
+        let asyncResult = Fixture.Throwing.Result.bareAsync(
             Swift.Result<String, any Swift.Error>.failure(error)
         )
         switch consume asyncResult {
         case .bareAsync(.failure(let captured)):
-            #expect((captured as? CustomError) == .failed)
+            #expect((captured as? Fixture.Failure) == .failed)
 
         default:
             Issue.record("Expected .bareAsync(.failure)")
@@ -34,8 +34,8 @@ extension `Witness Tests`.Test.Unit {
     @Test
     func `Typed throws derives the concrete failure type`() throws {
 
-        let syncResult = ThrowsMatrixAPI.Result.typedSync(
-            Swift.Result<Int, CustomError>.failure(.failed)
+        let syncResult = Fixture.Throwing.Result.typedSync(
+            Swift.Result<Int, Fixture.Failure>.failure(.failed)
         )
         switch consume syncResult {
         case .typedSync(.failure(let captured)):
@@ -45,8 +45,8 @@ extension `Witness Tests`.Test.Unit {
             Issue.record("Expected .typedSync(.failure)")
         }
 
-        let asyncResult = ThrowsMatrixAPI.Result.typedAsync(
-            Swift.Result<String, CustomError>.failure(.failed)
+        let asyncResult = Fixture.Throwing.Result.typedAsync(
+            Swift.Result<String, Fixture.Failure>.failure(.failed)
         )
         switch consume asyncResult {
         case .typedAsync(.failure(let captured)):
@@ -60,7 +60,7 @@ extension `Witness Tests`.Test.Unit {
     @Test
     func `Non-throwing derives Never failure type`() throws {
 
-        let result = ThrowsMatrixAPI.Result.nonThrowing(
+        let result = Fixture.Throwing.Result.nonThrowing(
             Swift.Result<Int, Never>.success(42)
         )
         switch consume result {
@@ -73,12 +73,12 @@ extension `Witness Tests`.Test.Unit {
     }
 }
 
-extension `Witness Tests`.Test.Integration {
+extension Witness.Test.Integration {
     @Test
     func `Observe after runs on untyped async throws failure path`() async throws {
-        let base = ThrowsMatrixAPI(
+        let base = Fixture.Throwing(
             bareSync: { 1 },
-            bareAsync: { _ in throw CustomError.failed },
+            bareAsync: { _ in throw Fixture.Failure.failed },
             typedSync: { 2 },
             typedAsync: { _ in "unused" },
             nonThrowing: { 3 }
@@ -89,7 +89,7 @@ extension `Witness Tests`.Test.Integration {
             observedCalls.withLock { $0.append("\(outcome.action.case)") }
         }
 
-        await #expect(throws: CustomError.self) {
+        await #expect(throws: Fixture.Failure.self) {
             _ = try await observed.bareAsync(id: 7)
         }
         #expect(observedCalls.withLock { $0 } == ["bareAsync"])

@@ -19,9 +19,6 @@ extension Witness {
 
 extension Witness.Context {
 
-    @usableFromInline
-    internal enum _ContextKey: Dependency.Key {}
-
     private static var _current: Witness.Context {
         var context = Dependency.Scope.current[_ContextKey.self]
         context.values._mode = context.mode
@@ -32,24 +29,19 @@ extension Witness.Context {
     }
 }
 
-extension Witness.Context._ContextKey {
-    @usableFromInline
-    static var liveValue: Witness.Context {
-        Witness.Context(values: .init(), mode: .live)
-    }
-
-    @usableFromInline
-    static var testValue: Witness.Context { liveValue }
-}
-
 extension Witness.Context {
 
     public static var current: Witness.Values {
         _current.values
     }
 
-    public static var currentMode: Mode {
+    public static var mode: Mode {
         _current.mode
+    }
+
+    @available(*, deprecated, renamed: "mode")
+    public static var currentMode: Mode {
+        mode
     }
 }
 
@@ -76,11 +68,19 @@ extension Witness.Context {
         .success(_current.values.value(for: key, mode: _current.mode))
     }
 
-    public static func withValue<K: Witness.Key, R>(
+    public static func peek<K: Witness.Key, R>(
         _ key: K.Type,
         _ body: (borrowing K.Value) -> R
     ) -> R where K.Value: ~Copyable & Escapable {
         _current.values.withValue(for: key, mode: _current.mode, body)
+    }
+
+    @available(*, deprecated, renamed: "peek(_:_:)")
+    public static func withValue<K: Witness.Key, R>(
+        _ key: K.Type,
+        _ body: (borrowing K.Value) -> R
+    ) -> R where K.Value: ~Copyable & Escapable {
+        peek(key, body)
     }
 
     /// Resolves a key whose value may be nonescapable from the mode's default only.
@@ -88,11 +88,19 @@ extension Witness.Context {
     /// A scope cannot hold a nonescapable value, so scope overrides and prepared values are not
     /// consulted. Code generic over `K.Value: ~Escapable` reaches this overload even when the
     /// concrete value is escapable and overridden; constrain `K.Value: Escapable` to see overrides.
-    public static func withValue<K: Witness.Key, R>(
+    public static func peek<K: Witness.Key, R>(
         _ key: K.Type,
         _ body: (borrowing K.Value) -> R
     ) -> R where K.Value: ~Copyable & ~Escapable {
         _current.values.withDefaultValue(for: key, mode: _current.mode, body)
+    }
+
+    @available(*, deprecated, renamed: "peek(_:_:)")
+    public static func withValue<K: Witness.Key, R>(
+        _ key: K.Type,
+        _ body: (borrowing K.Value) -> R
+    ) -> R where K.Value: ~Copyable & ~Escapable {
+        peek(key, body)
     }
 }
 
@@ -205,62 +213,74 @@ extension Witness.Context {
 
 extension Witness.Context {
 
+    @available(*, deprecated, message: "rewrite: with(mode: .test, operation: $0)")
     public static func withTest<T, E: Swift.Error>(
-        _ modify: ((inout Witness.Values) -> Void)? = nil,
         operation: () throws(E) -> T
     ) throws(E) -> T {
-        try _withScope(
-            mode: .test,
-            { witnessValues, _ in
-                modify?(&witnessValues)
-            },
-            operation: operation
-        )
+        try with(mode: .test, operation: operation)
     }
 
-    public static func withPreview<T, E: Swift.Error>(
-        _ modify: ((inout Witness.Values) -> Void)? = nil,
+    @available(*, deprecated, message: "rewrite: with(mode: .test, $0, operation: $1)")
+    public static func withTest<T, E: Swift.Error>(
+        _ modify: ((inout Witness.Values) -> Void)?,
         operation: () throws(E) -> T
     ) throws(E) -> T {
-        try _withScope(
-            mode: .preview,
-            { witnessValues, _ in
-                modify?(&witnessValues)
-            },
-            operation: operation
-        )
+        try with(mode: .test, modify, operation: operation)
+    }
+
+    @available(*, deprecated, message: "rewrite: with(mode: .preview, operation: $0)")
+    public static func withPreview<T, E: Swift.Error>(
+        operation: () throws(E) -> T
+    ) throws(E) -> T {
+        try with(mode: .preview, operation: operation)
+    }
+
+    @available(*, deprecated, message: "rewrite: with(mode: .preview, $0, operation: $1)")
+    public static func withPreview<T, E: Swift.Error>(
+        _ modify: ((inout Witness.Values) -> Void)?,
+        operation: () throws(E) -> T
+    ) throws(E) -> T {
+        try with(mode: .preview, modify, operation: operation)
     }
 }
 
 extension Witness.Context {
 
+    @available(*, deprecated, message: "rewrite: with(mode: .test, operation: $0)")
     nonisolated(nonsending)
         public static func withTest<T, E: Swift.Error>(
-            _ modify: ((inout Witness.Values) -> Void)? = nil,
             operation: nonisolated(nonsending) () async throws(E) -> T
         ) async throws(E) -> T
     {
-        try await _withScope(
-            mode: .test,
-            { witnessValues, _ in
-                modify?(&witnessValues)
-            },
-            operation: operation
-        )
+        try await with(mode: .test, operation: operation)
     }
 
+    @available(*, deprecated, message: "rewrite: with(mode: .test, $0, operation: $1)")
     nonisolated(nonsending)
-        public static func withPreview<T, E: Swift.Error>(
-            _ modify: ((inout Witness.Values) -> Void)? = nil,
+        public static func withTest<T, E: Swift.Error>(
+            _ modify: ((inout Witness.Values) -> Void)?,
             operation: nonisolated(nonsending) () async throws(E) -> T
         ) async throws(E) -> T
     {
-        try await _withScope(
-            mode: .preview,
-            { witnessValues, _ in
-                modify?(&witnessValues)
-            },
-            operation: operation
-        )
+        try await with(mode: .test, modify, operation: operation)
+    }
+
+    @available(*, deprecated, message: "rewrite: with(mode: .preview, operation: $0)")
+    nonisolated(nonsending)
+        public static func withPreview<T, E: Swift.Error>(
+            operation: nonisolated(nonsending) () async throws(E) -> T
+        ) async throws(E) -> T
+    {
+        try await with(mode: .preview, operation: operation)
+    }
+
+    @available(*, deprecated, message: "rewrite: with(mode: .preview, $0, operation: $1)")
+    nonisolated(nonsending)
+        public static func withPreview<T, E: Swift.Error>(
+            _ modify: ((inout Witness.Values) -> Void)?,
+            operation: nonisolated(nonsending) () async throws(E) -> T
+        ) async throws(E) -> T
+    {
+        try await with(mode: .preview, modify, operation: operation)
     }
 }

@@ -1,7 +1,4 @@
-@_exported public import Either
-@_exported public import Finite
-@_exported public import Optic
-@_exported public import Witness
+public import Witness
 
 extension Witness {
 
@@ -34,7 +31,7 @@ extension Witness.Derive {
 public macro Witness() =
     #externalMacro(
         module: "Witnesses_Macros_Implementation",
-        type: "WitnessMacro"
+        type: "Plugin.Witness"
     )
 
 @attached(member, names: arbitrary)
@@ -49,7 +46,7 @@ public macro Witness() =
 public macro Witness(_ derive: Witness.Derive) =
     #externalMacro(
         module: "Witnesses_Macros_Implementation",
-        type: "WitnessMacro"
+        type: "Plugin.Witness"
     )
 
 @attached(member, names: named(_capturedContext))
@@ -57,12 +54,12 @@ public macro Witness(_ derive: Witness.Derive) =
 public macro WitnessScope() =
     #externalMacro(
         module: "Witnesses_Macros_Implementation",
-        type: "WitnessScopeMacro"
+        type: "Plugin.Scope"
     )
 
 @attached(peer, names: arbitrary)
 public macro WitnessAccessors() =
     #externalMacro(
         module: "Witnesses_Macros_Implementation",
-        type: "WitnessAccessorsMacro"
+        type: "Plugin.Accessors"
     )
