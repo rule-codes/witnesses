@@ -23,8 +23,8 @@ extension Source.Location.Test.Unit {
             column: 7
         )
 
-        #expect(location.fileID == "Test.swift")
-        #expect(location.filePath == "/path/Test.swift")
+        #expect(location.file.id == "Test.swift")
+        #expect(location.file.path == "/path/Test.swift")
         #expect(location.line == 42)
         #expect(location.column == 7)
     }
@@ -38,7 +38,7 @@ extension Source.Location.Test.Unit {
             column: #column
         )
 
-        #expect(location.fileID.contains("Unimplemented.Location Tests"))
+        #expect(location.file.id.contains("Unimplemented.Location Tests"))
         #expect(location.line > 0)
         #expect(location.column > 0)
     }
@@ -52,7 +52,7 @@ extension Source.Location.Test.Unit {
         )
 
         await Task {
-            #expect(location.fileID == "Test.swift")
+            #expect(location.file.id == "Test.swift")
             #expect(location.line == 42)
         }.value
     }
@@ -66,7 +66,7 @@ extension Source.Location.Test.`Edge Case` {
             line: 1,
             column: 1
         )
-        #expect(location.fileID.isEmpty)
+        #expect(location.file.id.isEmpty)
     }
 
     @Test
@@ -81,11 +81,7 @@ extension Source.Location.Test.`Edge Case` {
 
     @Test
     func `Location with large line number`() {
-        let location = Source.Location(
-            fileID: "Test.swift",
-            line: Int(UInt32.max),
-            column: 1
-        )
+        let location = Source.Location.init(fileID: "Test.swift", line: Text.Line.Number(UInt(Int(UInt32.max))), column: Text.Line.Column(_unchecked: Cardinal(UInt(1))))
 
         let expectedLine = Text.Line.Number(UInt(UInt32.max))
         #expect(location.line == expectedLine)
@@ -98,7 +94,7 @@ extension Source.Location.Test.`Edge Case` {
             line: 1,
             column: 1
         )
-        #expect(location.fileID == "测试.swift")
+        #expect(location.file.id == "测试.swift")
     }
 
     @Test
@@ -108,7 +104,7 @@ extension Source.Location.Test.`Edge Case` {
             line: 1,
             column: 1
         )
-        #expect(location.filePath == nil)
+        #expect(location.file.path == nil)
     }
 }
 
@@ -176,11 +172,7 @@ extension Source.Location.Test.Performance {
 
         for _ in 0..<1000 {
             (0..<100).forEach { i in
-                _ = Source.Location(
-                    fileID: "Test.swift",
-                    line: i,
-                    column: 1
-                )
+                _ = Source.Location.init(fileID: "Test.swift", line: Text.Line.Number(UInt(i)), column: Text.Line.Column(_unchecked: Cardinal(UInt(1))))
             }
         }
     }

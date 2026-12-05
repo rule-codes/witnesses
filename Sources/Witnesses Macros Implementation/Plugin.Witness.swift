@@ -365,7 +365,7 @@ private func generateUnimplementedMember(
 
     let locationCode =
         needsSourceLocation
-        ? "\n        let location = Source.Location(fileID: fileID, filePath: filePath, line: line, column: column)"
+        ? "\n        let location = Source.Location(fileID: fileID, filePath: filePath, line: .init(Swift.UInt(line)), column: .init(_unchecked: .init(Swift.UInt(column))))"
         : ""
 
     return """

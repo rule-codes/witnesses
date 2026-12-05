@@ -29,7 +29,7 @@ extension Witness.Unimplemented.Error.Test.Unit {
 
         #expect(error.witness == "FileSystem")
         #expect(error.operation == "open(path:flags:)")
-        #expect(error.location.fileID == "Test.swift")
+        #expect(error.location.file.id == "Test.swift")
         #expect(error.location.line == 42)
         #expect(error.location.column == 7)
     }
