@@ -89,7 +89,7 @@ extension `Source.Location Tests`.Test.EdgeCase {
             column: 1
         )
 
-        let expectedLine = try! Text.Line.Number(Int(UInt32.max))
+        let expectedLine = Text.Line.Number(UInt(UInt32.max))
         #expect(location.line == expectedLine)
     }
 
