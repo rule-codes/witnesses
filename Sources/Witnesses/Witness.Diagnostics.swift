@@ -37,7 +37,7 @@ extension Witness.Diagnostics {
             }
             let first = reported.withLock { $0.insert(ObjectIdentifier(K.self)).inserted }
             if first {
-                (message + "\n").withCString { pointer in
+                _ = (message + "\n").withCString { pointer in
                     unsafe ISO.`9899`.Stdio.put(pointer, to: .error)
                 }
             }
